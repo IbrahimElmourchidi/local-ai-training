@@ -7,7 +7,7 @@ Update this file at the end of every session.
 
 | Phase | Site | Modules | Status |
 |---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | todo |
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | in progress (scaffolded) |
 | 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | todo |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | todo |
@@ -19,11 +19,11 @@ Update this file at the end of every session.
 
 | Item | Status |
 |---|---|
-| `shared/core.css` (tokens, layout, components) | drafted (2026-12-02, browser-tested) |
-| `shared/core.js` (sidebar, search, tabs, stepper, quiz, progress, theme, **notes panel + export**) | drafted (2026-12-02, browser-tested) |
-| `shared/sample-module.html` (every component, used for design approval) + `sample-home.html`, `page-skeleton.html` | drafted |
-| Design approved by user | **waiting** |
-| `sites/index.html` hub linking all 7 sites | todo |
+| `shared/core.css` (tokens, layout, components) | done (2026-12-02, browser-tested) |
+| `shared/core.js` (sidebar, search, tabs, stepper, quiz, progress, theme, **notes panel + export**) | done (2026-12-02, browser-tested) |
+| `shared/sample-module.html` (every component, used for design approval) + `sample-home.html`, `page-skeleton.html` | done |
+| Design approved by user | done (2026-12-02, D-011) |
+| `sites/index.html` hub linking all 7 sites | drafted (2026-12-02; phases 2–7 "coming later") |
 
 ## Phase 1 — Dart Foundations for Plugin Authors
 
@@ -44,9 +44,9 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 
 | Site page | Status |
 |---|---|
-| scaffold + `assets/site-data.js` | todo |
-| `index.html` (home) | todo |
-| `learn/index.html` | todo |
+| scaffold + `assets/site-data.js` | done (2026-12-02) |
+| `index.html` (home) | drafted (no Explore tiles until those pages exist) |
+| `learn/index.html` | done |
 | `playground.html` | todo |
 | `glossary.html` | todo |
 | `cheatsheet.html` | todo |

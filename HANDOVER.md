@@ -1,47 +1,47 @@
 # HANDOVER — read this first, rewrite it last
 
-_Last updated: 2026-12-02, end of session 03 (shared design system)._
+_Last updated: 2026-12-02, end of session 03 (design system approved,
+Phase 1 scaffolded)._
 
 ## Current state
 
 - Planning complete (rules `AGENTS.md`, specs in `docs/`, 7 curricula,
   roadmap, feedback system, git repo).
-- **Shared design system built and browser-tested, waiting for design
-  approval.** `shared/`: `core.css`, `core.js`, `sample-module.html` (every
-  component), `sample-home.html`, `page-skeleton.html`, sample data and two
-  demo widgets. Usage cheat sheet: `shared/README.md`. Implementation
-  choices: `docs/DECISIONS.md` D-010.
-- Preview: `cd shared && python3 -m http.server 8000`, then
-  http://localhost:8000/sample-module.html and /sample-home.html.
-- No site pages exist yet. Scope: **only Phase 1** until its gate passes.
-- Git: remote `origin` (private GitHub), branch `main`. Session 03 committed
-  locally; **not pushed** (no standing push permission).
+- **Shared design system approved** by the user (D-010, D-011). `shared/`
+  holds `core.css`, `core.js`, the samples and `page-skeleton.html`. Usage
+  cheat sheet: `shared/README.md`.
+- **Phase 1 scaffolded** (`sites/phase-1-dart-foundations/`): home
+  `index.html`, `learn/index.html`, `assets/site.css`,
+  `assets/site-data.js` (all 10 modules flagged `soon: true`; pages
+  playground/cheatsheet/glossary/capstone/resources/level-quiz in
+  `SITE.soon`), empty `assets/widgets/`, synced `assets/core/`.
+- **Hub** `sites/index.html` drafted: self-contained, links Phase 1,
+  phases 2–7 marked "coming later".
+- No module pages exist yet. Scope: **only Phase 1** until its gate passes.
+- Preview: `cd sites && python3 -m http.server 8000`, then
+  http://localhost:8000/ (hub) and /phase-1-dart-foundations/index.html.
+- Git: remote `origin` (private GitHub), branch `main`. Session 03
+  committed locally; **not pushed** (no standing push permission).
 
 ## Next steps (in order)
 
-1. **Design approval.** Ask the user to look at the samples (both themes,
-   phone width, try the Notes panel: select text → ✎ Note → Copy for
-   chat). Record every comment as a note (`feedback/NOTES.md`) and apply it
-   in `shared/`. When approved: set "Design approved by user" to `done` in
-   the roadmap and add a decision entry.
-2. Scaffold `sites/phase-1-dart-foundations/`: copy `page-skeleton.html` →
-   `index.html` (use `sample-home.html` as the model), create
-   `assets/site.css` (`:root { --phase-accent: #4fa3ff; }`),
-   `assets/site-data.js` with all 10 modules from
-   `curriculum/phase-1-dart-foundations.md` (fields as in
-   `shared/sample-site-data.js`, set `packageVersion`/`packageCommit`, no
-   `hubUrl`), `learn/index.html` (`data-module-list data-group`), then run
-   `tools/sync-shared.sh`.
-3. Build Phase 1 modules in order, starting with `00-welcome`, by copying
-   `shared/sample-module.html` (path changes listed in its header).
-4. Build `sites/index.html` (hub of all seven sites) once Phase 1's home
-   page exists.
-5. Throughout: process learner notes as they arrive. Phase gate when
+1. Write `learn/00-welcome.html` by copying `shared/sample-module.html`
+   (path changes listed in its header) and following
+   `curriculum/phase-1-dart-foundations.md` M00 and `templates/`. Read the
+   package files it quotes first. Then **remove its `soon: true`** in
+   `assets/site-data.js`, add its glossary terms and search entries, run
+   `tools/check_links.py`, test in the browser (both themes, 375px), and
+   update the roadmap row.
+2. Continue M01 → M09 in order, same procedure. Verify Dart facts against
+   dart.dev / api.dart.dev and record URLs in the session log.
+3. Then the site pages (playground, glossary, cheat sheet, level quiz,
+   capstone, resources): remove each key from `SITE.soon` when built, and add
+   the home page's "Explore" tiles (model: `shared/sample-home.html`).
+4. Throughout: process learner notes as they arrive. Phase gate when
    Phase 1 is done.
 
 ## Open questions for the user
 
-- **Design approval** (step 1).
 - **Push permission:** none standing. Push only when asked in the session.
 - **Hosting:** local only, or publish later (GitHub Pages)? Doesn't affect
   the build.
@@ -63,4 +63,5 @@ None (see `feedback/NOTES.md`).
   names) must be checked against official docs when their module is written.
 - Sample-page Dart statements are placeholders; verify against dart.dev
   when writing the real M02.
-- Reference package snapshot: `0.3.0-beta.1` @ `f18e6d7` (still current).
+- Reference package snapshot: `0.3.0-beta.1` @ `f18e6d7` (checked again
+  2026-12-02, still current).

@@ -1,7 +1,7 @@
 # Session 2026-12-02 #03 — Shared design system
 
 - Agent/model: Claude Code (Opus 5.5)
-- Goal: build `shared/` (core.css, core.js, page skeleton, sample module page
+- Goal (extended after approval: scaffold Phase 1 + hub): build `shared/` (core.css, core.js, page skeleton, sample module page
   with every component, Notes panel with Markdown export) and serve it for
   design approval (HANDOVER next steps 1–2).
 
@@ -30,6 +30,21 @@
   moves focus.
 - D-010 added; SITE_SPEC §6 points to the final tokens; feedback/README
   mentions the export's header comment line.
+
+### After design approval (same session)
+- User approved the design ("ok, design approved"). D-011.
+- core.js/core.css: "coming soon" state: `soon: true` on a module or a key
+  in `SITE.soon` renders it unlinked with a "soon" tag (sidebar, cards, top
+  nav, prev/next); soon modules are left out of search. Sample data shows it.
+- Phase 1 scaffolded: `index.html` (home), `learn/index.html`,
+  `assets/site.css` (accent `#4fa3ff`), `assets/site-data.js` (10 modules,
+  all `soon`; 6 page keys `soon`), `assets/widgets/` (empty), README;
+  `tools/sync-shared.sh` run.
+- `sites/index.html` hub: self-contained, phase 1 linked, 2–7 "coming later".
+- Checked: `tools/check_links.py` OK; headless Chrome on file:// for hub,
+  home, learn index: no console errors, no overflow at 375px, text
+  contrast ≥5.4:1 in both themes (hub badge number darkened from 4.38).
+- Package still at `0.3.0-beta.1` @ `f18e6d7`.
 
 ## Files changed
 - shared/core.css, core.js, page-skeleton.html, sample-module.html,
@@ -65,7 +80,7 @@
   both themes.
 
 ## Not finished
-- Design approval by the user (waiting).
+- Module pages (none written yet).
 
 ## Next
-- Get design approval (or apply design notes), then scaffold Phase 1.
+- Write `learn/00-welcome.html` (remove its `soon` flag), then M01, M02 …

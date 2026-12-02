@@ -1,6 +1,6 @@
 # shared/ — the design system (source of truth)
 
-Built in session 2026-12-02 #03. Waiting for the user's design approval.
+Built in session 2026-12-02 #03. Design approved by the user (D-011).
 
 | File | Contents |
 |---|---|
@@ -44,6 +44,12 @@ Also open `sample-module.html` directly (file://) once.
 - Glossary term: `<a class="term" href="../glossary.html#term-isolate">isolate</a>`
 - Lists: `ul.mistakes` (with `<span class="fix">`), `ul.takeaways`, `ol.notice`.
 - Callouts: `<aside class="callout note|tip|warn"><span class="callout-title">…</span><p>…</p></aside>`
+
+## Unbuilt pages
+
+In `site-data.js`: `soon: true` on a module, or a page key (`playground`,
+`cheatsheet`, `glossary`, `capstone`, `resources`, `level-quiz`) in
+`SITE.soon`, renders it as "soon" and not linked. Remove it when the page exists.
 
 ## Storage keys
 

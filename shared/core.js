@@ -67,6 +67,13 @@
     return -1;
   }
   function moduleUrl(m) { return ROOT + "learn/" + m.slug + ".html"; }
+  /* Unbuilt modules (soon: true in SITE.modules) and unbuilt pages (keys in
+     SITE.soon) render as <a> without href: not a link, shown as "coming soon". */
+  var SOON_ATTR = ' aria-disabled="true" title="Coming soon"';
+  var SOON_TAG = '<span class="soon-tag">soon</span>';
+  function modHref(m) { return m.soon ? SOON_ATTR : ' href="' + moduleUrl(m) + '"'; }
+  function pageSoon(key) { return (SITE.soon || []).indexOf(key) >= 0; }
+  function pageHref(key, path) { return pageSoon(key) ? SOON_ATTR : ' href="' + ROOT + path + '"'; }
   function levelLabel(l) { return l ? l.charAt(0).toUpperCase() + l.slice(1) : ""; }
 
   // localStorage can throw (privacy modes); fall back to memory.
@@ -163,7 +170,7 @@
     var hasSidebar = !!$("[data-sidebar]");
     var nav = NAV.map(function (n) {
       var cur = PAGE === n[0] ? ' aria-current="page"' : "";
-      return '<a href="' + ROOT + n[2] + '"' + cur + ">" + n[1] + "</a>";
+      return "<a" + pageHref(n[0], n[2]) + cur + ">" + n[1] + "</a>";
     }).join("");
     bar.innerHTML =
       (hasSidebar ? '<button class="btn ghost icon menu-btn" type="button" aria-label="Open menu" aria-expanded="false" data-menu-open>☰</button>' : "") +
@@ -186,11 +193,11 @@
     var items = SITE.modules.map(function (m) {
       var cur = m.slug === MODULE ? ' aria-current="page"' : "";
       var mark = done[m.slug] ? '<span class="done-mark" aria-label="completed">✓</span>' : "";
-      return '<li><a href="' + moduleUrl(m) + '"' + cur + '><span class="num">' + pad2(m.n) +
-        '</span><span class="t">' + esc(m.title) + '<span class="sr-only">, ' + levelLabel(m.level) + "</span></span>" + mark + "</a></li>";
+      return "<li><a" + modHref(m) + cur + '><span class="num">' + pad2(m.n) +
+        '</span><span class="t">' + esc(m.title) + '<span class="sr-only">, ' + levelLabel(m.level) + "</span></span>" + mark + (m.soon ? SOON_TAG : "") + "</a></li>";
     }).join("");
     var mobileNav = NAV.map(function (n) {
-      return '<li><a href="' + ROOT + n[2] + '">' + n[1] + "</a></li>";
+      return "<li><a" + pageHref(n[0], n[2]) + ">" + n[1] + (pageSoon(n[0]) ? SOON_TAG : "") + "</a></li>";
     }).join("");
     side.innerHTML =
       '<div class="drawer-close"><button class="btn ghost icon" type="button" aria-label="Close menu" data-menu-close>✕</button></div>' +
@@ -359,9 +366,9 @@
     nav.setAttribute("aria-label", "Previous and next module");
     var prev = SITE.modules[i - 1], next = SITE.modules[i + 1];
     var html = "";
-    if (prev) html += '<a class="prev" href="' + moduleUrl(prev) + '"><span class="dir">← Previous</span>' + esc(prev.title) + "</a>";
-    if (next) html += '<a class="next" href="' + moduleUrl(next) + '"><span class="dir">Next →</span>' + esc(next.title) + "</a>";
-    else html += '<a class="next" href="' + ROOT + 'capstone.html"><span class="dir">Finish →</span>Capstone project</a>';
+    if (prev) html += '<a class="prev"' + modHref(prev) + '><span class="dir">← Previous</span>' + esc(prev.title) + "</a>";
+    if (next) html += '<a class="next"' + modHref(next) + '><span class="dir">Next →' + (next.soon ? " (coming soon)" : "") + "</span>" + esc(next.title) + "</a>";
+    else html += '<a class="next"' + pageHref("capstone", "capstone.html") + '><span class="dir">Finish →' + (pageSoon("capstone") ? " (coming soon)" : "") + "</span>Capstone project</a>";
     nav.innerHTML = html;
     var report = el("p", { class: "report-row" },
       '<button class="btn small" type="button" data-report>Report a problem with this page</button>');
@@ -370,9 +377,9 @@
 
   /* 7. Home / index helpers ---------------------------------------------- */
   function moduleCard(m, done) {
-    return '<li><a class="module-card" href="' + moduleUrl(m) + '">' +
+    return '<li><a class="module-card"' + modHref(m) + ">" +
       '<span class="top"><span class="n">M' + pad2(m.n) + '</span><span class="level level-' + esc(m.level) + '">' + levelLabel(m.level) +
-      "</span><span>" + esc(m.minutes) + " min</span>" + (done ? '<span class="done-mark" aria-label="completed">✓</span>' : "") + "</span>" +
+      "</span><span>" + esc(m.minutes) + " min</span>" + (m.soon ? SOON_TAG : "") + (done ? '<span class="done-mark" aria-label="completed">✓</span>' : "") + "</span>" +
       "<strong>" + esc(m.title) + '</strong><span class="sub">' + esc(m.subtitle || "") + "</span></a></li>";
   }
   function initModuleLists() {
@@ -803,6 +810,7 @@
   function initSearch() {
     var items = [];
     SITE.modules.forEach(function (m) {
+      if (m.soon) return;
       items.push({ kind: "Module", title: "M" + pad2(m.n) + " · " + m.title, url: "learn/" + m.slug + ".html", text: m.subtitle || "" });
     });
     SITE.search.forEach(function (s) { items.push({ kind: s.kind || "Section", title: s.title, url: s.url, text: s.text || "" }); });

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build an on-device AI plugin · All phases</title>
+<meta name="description" content="Seven learning sites, from Dart foundations to releasing a native, on-device LLM plugin for Flutter.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<!-- Hub of all seven sites. Self-contained on purpose (no site's assets):
+     the few tokens below mirror shared/core.css. -->
+<style>
+:root { --bg:#0e1016; --surface:#161922; --surface-2:#1e2230; --border:#2a2f3e; --text:#e7e9ef; --muted:#9aa2b3; --mix:white;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace; }
+[data-theme="light"] { --bg:#fbfbfd; --surface:#ffffff; --surface-2:#f2f4f8; --border:#dde1ea; --text:#1a1d26; --muted:#5b6475; --mix:black; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); }
+main { max-width: 860px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.eyebrow { margin: 0; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; margin: .4rem 0 .8rem; }
+.lead { font-size: 1.12rem; color: var(--muted); margin: 0 0 2rem; max-width: 60ch; }
+button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .35rem .6rem; cursor: pointer; }
+button:hover { background: var(--surface-2); }
+ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.phase { display: flex; gap: 1rem; align-items: flex-start; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-decoration: none; }
+a.phase:hover { border-color: var(--c); }
+div.phase { background: var(--surface-2); }
+.num { flex: none; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border-radius: 8px; font: 700 1rem var(--mono);
+  border: 1.5px solid var(--c); color: color-mix(in srgb, var(--c) 52%, var(--mix)); }
+.phase strong { display: block; font-size: 1.08rem; }
+.phase span.d { display: block; color: var(--muted); font-size: .94rem; margin-top: .15rem; }
+.tag { display: inline-block; margin-left: .4rem; padding: 0 .45rem; border: 1px solid var(--border); border-radius: 999px; font-size: .72rem; font-weight: 500; color: var(--muted); vertical-align: middle; }
+:focus-visible { outline: 2px solid #4fa3ff; outline-offset: 2px; }
+footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="top">
+    <p class="eyebrow">Seven phases</p>
+    <button type="button" id="theme" aria-label="Switch theme">◐</button>
+  </div>
+  <h1 id="top">Build an on-device AI plugin for Flutter</h1>
+  <p class="lead">From Dart basics to a native, on-device LLM plugin that runs on Android, iOS, Linux and the web. Every module connects to the real package, <code>bitnet_flutter_ai</code>. Take the phases in order.</p>
+
+  <ol>
+    <li><a class="phase" style="--c:#4fa3ff" href="phase-1-dart-foundations/index.html"><span class="num">1</span><span><strong>Dart Foundations for Plugin Authors</strong><span class="d">Futures, streams, isolates, modern types, UTF-8, conditional imports, errors, API design and tests.</span></span></a></li>
+    <li><div class="phase" style="--c:#2ec4b6"><span class="num">2</span><span><strong>Flutter Plugin Development <span class="tag">coming later</span></strong><span class="d">Create a plugin, configure each platform, use channels, download and verify large files.</span></span></div></li>
+    <li><div class="phase" style="--c:#ff8c42"><span class="num">3</span><span><strong>Native Interop: C, C++, FFI, JNI and Objective-C <span class="tag">coming later</span></strong><span class="d">Read and write C/C++, design a C ABI, call it from Dart with <code>dart:ffi</code>, manage native memory.</span></span></div></li>
+    <li><div class="phase" style="--c:#e0b13a"><span class="num">4</span><span><strong>Building Native Code for Every Platform <span class="tag">coming later</span></strong><span class="d">CMake for Linux, Android and iOS, bringing in llama.cpp, shipping prebuilt binaries.</span></span></div></li>
+    <li><div class="phase" style="--c:#9b7bff"><span class="num">5</span><span><strong>The Web Target: JS Interop, WebAssembly and Workers <span class="tag">coming later</span></strong><span class="d">Call JavaScript from Dart, compile C/C++ to WebAssembly, run it in a Web Worker.</span></span></div></li>
+    <li><div class="phase" style="--c:#ff5fa2"><span class="num">6</span><span><strong>On-Device AI: How LLMs Run on a Phone <span class="tag">coming later</span></strong><span class="d">Tokens, prefill and decode, the KV cache, sampling, quantization, chat templates and device limits.</span></span></div></li>
+    <li><div class="phase" style="--c:#3ccf91"><span class="num">7</span><span><strong>Professional Quality, Release and Maintenance <span class="tag">coming later</span></strong><span class="d">Linting, testing strategy, docs, versioning, publishing to pub.dev, CI/CD and licensing.</span></span></div></li>
+  </ol>
+
+  <footer><p>Works offline. Open any page directly from disk.</p></footer>
+</main>
+<script>
+document.getElementById("theme").addEventListener("click", function () {
+  var t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem("ltai:theme", JSON.stringify(t)); } catch (e) {}
+});
+</script>
+</body>
+</html>

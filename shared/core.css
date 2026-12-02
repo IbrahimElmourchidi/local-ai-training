@@ -590,6 +590,17 @@ ul.takeaways li::before { content: "✓"; position: absolute; left: 0; color: va
 .prevnext .dir { display: block; font-size: .8rem; color: var(--muted); }
 .prevnext .next { text-align: right; grid-column: 2; }
 .report-row { text-align: center; margin-top: 1rem; }
+
+/* "Coming soon": links rendered without href (core.js modHref/pageHref) */
+.sidebar a:not([href]), .topnav a:not([href]), .prevnext a:not([href]), .module-card:not([href]) { cursor: default; }
+.sidebar a:not([href]):hover, .topnav a:not([href]):hover { background: none; color: var(--muted); }
+.prevnext a:not([href]):hover, .module-card:not([href]):hover { border-color: var(--border); }
+.prevnext a:not([href]), .module-card:not([href]) { background: var(--surface-2); }
+.soon-tag {
+  flex: none; margin-left: auto; padding: 0 .4rem; border: 1px solid var(--border); border-radius: 999px;
+  font-size: .72rem; font-weight: 500; line-height: 1.5; color: var(--muted); text-transform: lowercase;
+}
+.topnav .soon-tag { display: none; }
 @media (max-width: 600px) { .prevnext { grid-template-columns: 1fr; } .prevnext .next { grid-column: 1; } }
 
 /* 6. Overlays -------------------------------------------------------------- */

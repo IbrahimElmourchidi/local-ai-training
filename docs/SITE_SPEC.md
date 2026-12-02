@@ -78,6 +78,8 @@ window.SITE = {
       level: "beginner", minutes: 20 },
     // …
   ],
+  soon: ["playground", "capstone"],   // optional: page keys not built yet
+  // a module not built yet gets  soon: true  (shown as "soon", not linked; D-011)
   glossary: [ { id: "isolate", term: "Isolate", def: "…" } ],
   search: [ { title: "Streams", url: "learn/02-streams.html#broadcast", text: "…" } ]
 };

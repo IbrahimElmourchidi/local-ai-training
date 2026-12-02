@@ -1,9 +1,9 @@
 # phase-1-dart-foundations
 
-Status: **not started** (no pages yet).
+Status: **scaffolded** (2026-12-02). Home and `learn/index.html` exist;
+modules are being built in order. Built pages: see `../../docs/ROADMAP.md`.
 
 - Syllabus: `../../curriculum/phase-1-dart-foundations.md`
-- Progress: `../../docs/ROADMAP.md` → Phase 1
 - Layout and page anatomy: `../../docs/SITE_SPEC.md`
-
-Update the status line above when the scaffold is created.
+- `assets/core/` is copied from `shared/` by `tools/sync-shared.sh`; don't edit it.
+- When a page is built, remove its `soon` flag/key in `assets/site-data.js`.

@@ -114,3 +114,21 @@ stay out (`.gitignore`).
 - Keyboard: `n` opens the Notes panel, `/` or Ctrl/⌘+K opens search.
 **Consequences:** New pages copy `shared/sample-module.html` or
 `page-skeleton.html`. Design approval by the user is still pending.
+
+## D-011 — 2026-12-02 — Design approved; "coming soon" state; standalone hub
+
+**Context:** The user approved the shared design ("ok, design approved").
+Phase 1 is built one module at a time while the user reads it, so most
+module and page links would point at files that don't exist yet.
+**Decision:**
+- The design in `shared/` (D-010) is approved and is the base for all sites.
+- `SITE.modules[i].soon: true` and `SITE.soon: [page keys]` mark unbuilt
+  modules/pages. core.js renders them as `<a>` without `href` (not a link,
+  `aria-disabled`, "soon" tag) in the sidebar, module cards, top nav and
+  prev/next, and leaves soon modules out of search. Remove the flag when the
+  page is built.
+- `sites/index.html` (hub) is self-contained with a few inline styles that
+  mirror the shared tokens, because rule 4 forbids linking into a site's
+  assets. It shares the `ltai:theme` key so the theme carries across.
+**Consequences:** No broken links while a phase is half built. Building a
+page includes removing its `soon` flag.
