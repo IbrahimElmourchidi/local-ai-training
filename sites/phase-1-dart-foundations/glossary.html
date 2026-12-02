@@ -24,6 +24,12 @@
     <h1 id="top">Glossary</h1>
     <p class="lead">Every term used in Phase 1, A to Z. The list grows as modules are added.</p>
     <dl class="glossary">
+      <dt id="term-async-star">async*</dt>
+      <dd>Marks a function as an asynchronous generator. It returns a Stream; each yield adds one value. The body starts when the stream is listened to.</dd>
+      <dt id="term-backpressure">Backpressure</dt>
+      <dd>Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield.</dd>
+      <dt id="term-broadcast-stream">Broadcast stream</dt>
+      <dd>A stream that allows any number of listeners. Each listener only gets events added after it started listening.</dd>
       <dt id="term-completer">Completer</dt>
       <dd>A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures.</dd>
       <dt id="term-ffi">dart:ffi</dt>
@@ -48,6 +54,10 @@
       <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
       <dt id="term-stream">Stream</dt>
       <dd>A sequence of values that arrive over time, one by one, usually followed by a done event.</dd>
+      <dt id="term-stream-controller">StreamController</dt>
+      <dd>An object that makes a stream you feed by hand: add data or errors, then close() it. Its onListen and onCancel callbacks tell you when to start and stop work.</dd>
+      <dt id="term-subscription">StreamSubscription</dt>
+      <dd>The handle returned by Stream.listen. Use it to pause, resume or cancel your listening.</dd>
       <dt id="term-token">Token</dt>
       <dd>A small piece of text (a word, part of a word, or a symbol). A language model reads and produces text one token at a time.</dd>
       <dt id="term-wasm">WebAssembly (WASM)</dt>

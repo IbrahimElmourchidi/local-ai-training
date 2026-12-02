@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streams · Phase 1</title>
+<meta name="description" content="Values that arrive one by one: consume streams with await for and listen, produce them with async* and StreamController, cancel cleanly, and transform them.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="02-streams">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Streams</h1>
+      <p class="subtitle">Values that arrive one by one, like tokens from a model.</p>
+      <p data-module-meta><span>Prerequisites: <a href="01-futures.html">Futures &amp; async/await</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>A language model doesn't produce its answer all at once. It produces one <a class="term" href="../glossary.html#term-token">token</a> at a time, a few per second on a phone. The package hands those pieces to your app as a <a class="term" href="../glossary.html#term-stream">stream</a>, so the answer appears word by word, and the user can stop it halfway. <code>engine.generateTokens()</code> and <code>session.chat()</code> both return streams.</p>
+    </section>
+
+    <h2 id="what">A stream: many values, then done</h2>
+    <p>A <code>Future</code> delivers one value later. A <code>Stream&lt;T&gt;</code> delivers any number of values later, one at a time, and then usually a <em>done</em> event. Each thing it delivers is an <strong>event</strong> of one of three kinds:</p>
+    <ul>
+      <li><strong>data</strong>: a value, such as one piece of text;</li>
+      <li><strong>error</strong>: something went wrong;</li>
+      <li><strong>done</strong>: there will be no more events.</li>
+    </ul>
+    <p>Diagrams of streams draw each event as a "marble" on a line: <span class="sm-m">● one</span> <span class="sm-m">● two</span> <span class="sm-done">|</span>. The walkthrough and the playground below use that picture.</p>
+
+    <h2 id="consume">Reading a stream: <code>await for</code> and <code>listen</code></h2>
+    <p>Inside an <code>async</code> function, <code>await for</code> loops over the events as they arrive. The loop body runs once per data event, and the loop ends at the done event:</p>
+<pre data-lang="dart"><code>await for (final token in engine.generate('Hello')) {
+  stdout.write(token);
+}
+print('finished'); // runs after the stream is done</code></pre>
+    <p><code>listen</code> does the same with callbacks, and returns straight away with a <a class="term" href="../glossary.html#term-subscription"><code>StreamSubscription</code></a>, a handle you can use to pause, resume or cancel:</p>
+<pre data-lang="dart"><code>final sub = engine.generate('Hello').listen(
+  (token) =&gt; stdout.write(token),
+  onError: (Object e) =&gt; print('failed: $e'),
+  onDone: () =&gt; print('finished'),
+);
+// code here runs immediately, while tokens are still arriving</code></pre>
+    <p>Flutter apps usually use <code>listen</code> (or a <code>StreamBuilder</code> widget), because a screen can't sit inside a loop. The package's example app does exactly that (you saw it in module 00).</p>
+
+    <h2 id="produce">Making a stream with <code>async*</code></h2>
+    <p>Mark a function <a class="term" href="../glossary.html#term-async-star"><code>async*</code></a> and it returns a stream. Each <code>yield</code> sends one data event; when the function ends, the stream sends done. This is the running example of the whole phase, a fake model:</p>
+<pre data-lang="dart" data-file="bin/fake_llm.dart" data-hl="1,4"><code>Stream&lt;String&gt; fakeLlm(String prompt) async* {
+  for (final word in 'Streams deliver tokens one by one'.split(' ')) {
+    await Future.delayed(const Duration(milliseconds: 150));
+    yield '$word ';
+  }
+}</code></pre>
+    <p>Two rules that surprise people:</p>
+    <ul>
+      <li>Calling <code>fakeLlm()</code> runs nothing. The Dart docs: "the function's body starts running when the stream is listened to."</li>
+      <li>When the listener cancels, the body stops: "the next time the body reaches a <code>yield</code> statement, the <code>yield</code> instead acts as a <code>return</code> statement." Any <code>finally</code> block still runs, so you can clean up there.</li>
+    </ul>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: stop a model halfway<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">A consumer reads two words, then <code>break</code>s out of the loop. Watch what happens to the producer. The log matches a real run on Dart 3.14.0; timing is left out.</p>
+<pre data-lang="dart" data-hl="8,19"><code>Stream&lt;String&gt; fakeLlm(String prompt) async* {
+  var n = 0;
+  try {
+    for (final w in prompt.split(' ')) {
+      await Future.delayed(const Duration(milliseconds: 20));
+      n++;
+      print('  producer: yield $w');
+      yield w;
+    }
+  } finally {
+    print('  producer: stopped after $n words');
+  }
+}
+
+Future&lt;void&gt; main() async {
+  var got = 0;
+  await for (final t in fakeLlm('one two three four five six')) {
+    print('consumer: $t');
+    if (++got == 2) break;
+  }
+  print('main: after loop');
+}</code></pre>
+      <div data-stepper="stream-marbles">
+        <ol class="steps">
+          <li data-state='{"on":"producer","producer":"created, not running","sub":"not listening","marbles":[],"log":[]}'><code>fakeLlm(...)</code> returns a stream. The body hasn&#39;t started: nobody is listening yet.</li>
+          <li data-state='{"on":"producer","producer":"running: await Future.delayed(20 ms)","sub":"active","marbles":[],"log":[]}'><code>await for</code> starts listening. Now the body starts, and waits on its first delay.</li>
+          <li data-state='{"on":"stream","producer":"paused at yield","sub":"active","marbles":[{"v":"one","k":"data"}],"log":["  producer: yield one","consumer: one"]}'><code>yield</code> sends <code>one</code> as a data event. The loop body runs and prints it.</li>
+          <li data-state='{"on":"stream","producer":"paused at yield","sub":"active","marbles":[{"v":"one","k":"data"},{"v":"two","k":"data"}],"log":["  producer: yield one","consumer: one","  producer: yield two","consumer: two"]}'>The same for <code>two</code>. Now <code>got</code> is 2, so the consumer runs <code>break</code>.</li>
+          <li data-state='{"on":"listener","producer":"yield acts as return","sub":"cancelled","marbles":[{"v":"one","k":"data"},{"v":"two","k":"data"}],"log":["  producer: yield one","consumer: one","  producer: yield two","consumer: two"]}'>Leaving an <code>await for</code> loop cancels its subscription. The producer was waiting at <code>yield</code>; that <code>yield</code> now acts as a <code>return</code>.</li>
+          <li data-state='{"on":"producer","producer":"stopped (finally ran)","sub":"cancelled","marbles":[{"v":"one","k":"data"},{"v":"two","k":"data"}],"log":["  producer: yield one","consumer: one","  producer: yield two","consumer: two","  producer: stopped after 2 words"]}'>The <code>finally</code> block runs. Words three to six are never produced: no wasted work. In the package this is the moment the model stops generating.</li>
+          <li data-state='{"on":"listener","producer":"stopped (finally ran)","sub":"cancelled","marbles":[{"v":"one","k":"data"},{"v":"two","k":"data"}],"log":["  producer: yield one","consumer: one","  producer: yield two","consumer: two","  producer: stopped after 2 words","main: after loop"]}'><code>main</code> continues after the loop. No done event was sent: the stream was cancelled, not finished.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="controller">Making a stream with <code>StreamController</code></h2>
+    <p><code>async*</code> fits when one function produces all the values. When values come from somewhere else (callbacks, another isolate, several places in a class), use a <a class="term" href="../glossary.html#term-stream-controller"><code>StreamController</code></a>. You <code>add</code> events to it, and give <code>controller.stream</code> to the listener. Its callbacks tell you when to start and stop:</p>
+<pre data-lang="dart" data-hl="6,10"><code>late StreamController&lt;String&gt; c;
+Timer? timer;
+var i = 0;
+c = StreamController&lt;String&gt;(
+  onListen: () {
+    print('onListen: start producing');
+    timer = Timer.periodic(const Duration(milliseconds: 20), (_) =&gt; c.add('token${i++}'));
+  },
+  onCancel: () {
+    print('onCancel: stop producing');
+    timer?.cancel();
+  },
+);
+final sub = c.stream.listen((t) =&gt; print('got $t'));
+await Future.delayed(const Duration(milliseconds: 70));
+await sub.cancel();</code></pre>
+<pre data-lang="text"><code>onListen: start producing
+got token0
+got token1
+got token2
+onCancel: stop producing</code></pre>
+    <p>Whoever owns the controller is responsible for closing it with <code>close()</code>, which sends the done event. A controller you never close leaves its listener waiting forever. By default a controller delivers events <em>asynchronously</em> (a moment after <code>add</code>); <code>StreamController(sync: true)</code> delivers them inside the <code>add</code> call. Use the default unless you have a reason.</p>
+
+    <h2 id="single-broadcast">One listener or many</h2>
+    <p>Most streams are <strong>single-subscription</strong>: one listener, ever. Listening a second time fails, even after cancelling:</p>
+<pre data-lang="text"><code>Bad state: Stream has already been listened to.</code></pre>
+    <p>That's right for a reply from a model: one generation belongs to one consumer. A <strong>broadcast</strong> stream allows any number of listeners, such as a stream of "download progress" events that several widgets show. Make one with <code>StreamController.broadcast()</code>, or wrap an existing stream with <code>.asBroadcastStream()</code>. A listener on a broadcast stream only gets events added after it started listening.</p>
+
+    <h2 id="errors-cancel">Errors, pausing and transforming</h2>
+    <p><strong>Errors.</strong> With <code>await for</code>, an error event is thrown at the loop, so wrap the loop in <code>try</code>/<code>catch</code>. With <code>listen</code>, it goes to <code>onError</code>. Real output for a stream that yields <code>Hello</code> and then throws:</p>
+<pre data-lang="text"><code>got Hello
+caught at the loop: Bad state: model crashed</code></pre>
+    <p><strong>Pausing.</strong> <code>sub.pause()</code> stops delivery until <code>resume()</code>. An <code>async*</code> producer waits at its <code>yield</code> while paused, so a slow consumer slows the producer down instead of piling up events. This is called <a class="term" href="../glossary.html#term-backpressure">backpressure</a>.</p>
+    <p><strong>Transforming.</strong> Like lists, streams have <code>map</code>, <code>where</code>, <code>take</code> and more. Each returns a <em>new</em> stream; nothing waits for the end:</p>
+<pre data-lang="dart"><code>final out = await numbers()          // 1, 2, … 10
+    .map((n) =&gt; n * 10)
+    .where((n) =&gt; n % 20 == 0)
+    .take(3)
+    .toList();
+print(out); // [20, 40, 60]</code></pre>
+    <p><code>take(3)</code> sends done after three events and cancels its source, just like the <code>break</code> in the walkthrough.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: build a pipeline<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">Choose a source and the steps. You see the events after each step, and the matching Dart code. The browser applies the same rules as Dart's <code>map</code>, <code>where</code> and <code>take</code>; timing isn't shown.</p>
+      <div data-widget="stream-pipeline"></div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare</h2>
+      <div class="tabs" data-tabs data-label="Ways to make and share a stream">
+        <div data-tab="async* vs StreamController">
+          <table>
+            <thead><tr><th></th><th><code>async*</code></th><th><code>StreamController</code></th></tr></thead>
+            <tbody>
+              <tr><td>Values come from</td><td>One function, top to bottom</td><td>Anywhere: callbacks, other isolates, several methods</td></tr>
+              <tr><td>Start</td><td>Body starts on listen</td><td><code>onListen</code> callback</td></tr>
+              <tr><td>Stop on cancel</td><td>Automatic at the next <code>yield</code>; <code>finally</code> runs</td><td><code>onCancel</code> callback: you stop the work</td></tr>
+              <tr><td>Done</td><td>When the function returns</td><td>When you call <code>close()</code></td></tr>
+              <tr><td>In the package</td><td>Tests and small helpers</td><td><code>BitNetSession.chat()</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-tab="Single vs broadcast">
+          <table>
+            <thead><tr><th></th><th>Single-subscription</th><th>Broadcast</th></tr></thead>
+            <tbody>
+              <tr><td>Listeners</td><td>One, ever</td><td>Any number</td></tr>
+              <tr><td>Events before anyone listens</td><td>Kept until the listener arrives</td><td>Lost</td></tr>
+              <tr><td>Make one</td><td><code>async*</code>, <code>StreamController()</code></td><td><code>StreamController.broadcast()</code>, <code>.asBroadcastStream()</code></td></tr>
+              <tr><td>Good for</td><td>One reply, one file read</td><td>Progress or status that several widgets show</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The engine's text API is a stream, made by mapping the stream of token events:</p>
+<pre data-lang="dart" data-file="lib/src/engine/bitnet_engine.dart" data-hl="8"><code>/// Text-only convenience over [BitNetEngine.generateTokens].
+extension BitNetEngineText on BitNetEngine {
+  /// Streams the completion of [prompt] as text chunks.
+  Stream&lt;String&gt; generate(
+    String prompt, {
+    GenerationOptions options = const GenerationOptions(),
+  }) =&gt;
+      generateTokens(prompt, options: options).map((e) =&gt; e.text);
+}</code></pre>
+      <p>Each event is a <code>TokenEvent</code>. Its comment explains why one event can hold several tokens:</p>
+<pre data-lang="dart" data-file="lib/src/engine/generation_options.dart"><code>/// One chunk of generated text plus the model's confidence in it.
+///
+/// [text] is always complete UTF-8 (a character split across tokens is held
+/// back until it is whole), so one event may cover several tokens.</code></pre>
+      <p>And <code>BitNetSession.chat()</code> builds its reply stream with a <code>StreamController</code>, listening to the engine's stream inside (shortened with <code>// …</code>):</p>
+<pre data-lang="dart" data-file="lib/src/session/bitnet_session.dart" data-hl="4,6-11,13"><code>  Stream&lt;String&gt; chat(String message, {GenerationOptions? options}) {
+    if (!engine.isLoaded) throw const BitNetNotLoadedException();
+    final o = options ?? this.options;
+    final out = StreamController&lt;String&gt;();
+    // …
+    out.onCancel = () async {
+      consumerGone = true;
+      // Cancelling the engine subscription stops the model (native: at once).
+      await sub?.cancel();
+      settle(keepReply: true);
+    };
+    // …
+        sub = engine.generateTokens(prompt, options: o).listen(
+          (e) {
+            reply.write(e.text);
+            if (!consumerGone) out.add(e.text);
+          },
+          onError: (Object e, StackTrace st) {
+            settle(keepReply: false);
+            if (!consumerGone) out.addError(e, st);
+          },
+          onDone: () =&gt; settle(keepReply: true),
+          cancelOnError: true,
+        );
+    // …
+    return out.stream;
+  }</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The values come from another stream's callbacks, not from one loop, so this is a <code>StreamController</code>, not <code>async*</code>.</li>
+        <li><code>onCancel</code> passes the cancel on: when the app stops listening, the session cancels the engine subscription, and the model stops. That's the walkthrough's lesson in real code.</li>
+        <li>Errors are forwarded with <code>addError(e, st)</code>, keeping the stack trace (module 07).</li>
+        <li><code>chat()</code> returns <code>out.stream</code> at once; the work runs later.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Listening twice to the same stream, for example in <code>build()</code> of a widget that rebuilds. You get <code>Bad state: Stream has already been listened to.</code><span class="fix">Listen once (in <code>initState</code>), keep the subscription, or use a broadcast stream if several listeners really need it.</span></li>
+        <li>Never cancelling a subscription. The producer keeps working after the screen is gone, and callbacks call <code>setState</code> on a disposed widget.<span class="fix">Keep the <code>StreamSubscription</code> and <code>cancel()</code> it in <code>dispose()</code>.</span></li>
+        <li>Never closing a <code>StreamController</code>. <code>await for</code> on its stream never ends.<span class="fix">Call <code>close()</code> when the producer is finished, often in a <code>finally</code>.</span></li>
+        <li>Writing <code>async</code> instead of <code>async*</code>. The compiler rejects <code>yield</code> in a function that isn't a generator.<span class="fix">Streams use <code>async*</code>; futures use <code>async</code>.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Write <code>Stream&lt;String&gt; fakeLlm(String prompt)</code> that yields up to 100 words with a short delay between them. Write a consumer that stops after 10 tokens. Prove that the producer stopped too: it should print how many tokens it made.</p>
+      <details class="reveal"><summary>Hint 1</summary><p>Count inside the producer, and print the count in a <code>finally</code> block around the loop.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>In the consumer, <code>break</code> out of the <code>await for</code> loop after 10 tokens.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/fake_llm.dart"><code>Stream&lt;String&gt; fakeLlm(String prompt) async* {
+  var produced = 0;
+  try {
+    for (var i = 1; i &lt;= 100; i++) {
+      await Future.delayed(const Duration(milliseconds: 30));
+      produced++;
+      yield 'word$i ';
+    }
+  } finally {
+    print('\nproducer stopped after $produced tokens');
+  }
+}
+
+Future&lt;void&gt; main() async {
+  var count = 0;
+  await for (final token in fakeLlm('Tell me a story')) {
+    print(token);
+    count++;
+    if (count == 10) break;
+  }
+  print('consumer read $count tokens');
+}</code></pre>
+        <p>The end of the output:</p>
+<pre data-lang="text"><code>word10
+
+producer stopped after 10 tokens
+consumer read 10 tokens</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"What happens on the second <code>listen</code>?",
+  "code":"final s = fakeLlm('hi');\ns.listen(print);\ns.listen(print);",
+  "options":[
+   {"t":"Both listeners get every word","why":"That's a broadcast stream. A stream from <code>async*</code> is single-subscription."},
+   {"t":"It throws <code>Bad state: Stream has already been listened to.</code>","ok":true,"why":"A single-subscription stream allows one listener, ever."},
+   {"t":"The second listener gets the words the first one missed","why":"There's no sharing: the second listen fails."}]},
+ {"q":"An <code>await for</code> loop is reading a stream, and the stream emits an error. What happens?",
+  "options":[
+   {"t":"The error is skipped and the loop continues","why":"<code>await for</code> doesn't skip errors. (<code>handleError</code> can filter them out before the loop.)"},
+   {"t":"The error is thrown at the loop, and the loop ends","ok":true,"why":"\"When reading a stream using await for, the error is thrown by the loop statement.\" Catch it with <code>try</code>/<code>catch</code> around the loop."},
+   {"t":"The program always crashes","why":"Only if nothing catches it. A <code>try</code> around the loop handles it."}]},
+ {"q":"The consumer of an <code>async*</code> stream cancels its subscription. What happens to the producer?",
+  "options":[
+   {"t":"It keeps running until its loop ends","why":"That would waste work. Cancelling stops it."},
+   {"t":"Its next <code>yield</code> acts as <code>return</code>, and <code>finally</code> blocks run","ok":true,"why":"That's how a cancelled <code>async*</code> body stops, as in the walkthrough."},
+   {"t":"It throws a <code>CancelledException</code>","why":"There's no such exception. The body just returns."}]},
+ {"q":"You created a <code>StreamController</code> and added all values. The listener's <code>await for</code> never ends. Why?",
+  "options":[
+   {"t":"The controller wasn't closed","ok":true,"why":"<code>close()</code> sends the done event. Without it the listener waits forever."},
+   {"t":"<code>await for</code> doesn't work with controllers","why":"It works with any stream, including <code>controller.stream</code>."},
+   {"t":"The controller should have been <code>sync: true</code>","why":"<code>sync</code> changes when events are delivered, not whether the stream ends."}]},
+ {"q":"What does <code>stream.map((e) =&gt; e.text)</code> in the package return?",
+  "options":[
+   {"t":"A future with all the text joined","why":"That would be something like <code>join()</code>. <code>map</code> handles each event as it arrives."},
+   {"t":"A new stream with each event's text","ok":true,"why":"Each data event is converted and passed on straight away."},
+   {"t":"The same stream, changed in place","why":"Streams are never changed in place; <code>map</code> returns a new one."}]},
+ {"q":"Several widgets must show the same download progress at once. Which stream fits?",
+  "options":[
+   {"t":"A broadcast stream","ok":true,"why":"It allows any number of listeners. Each one gets the events that arrive after it starts listening."},
+   {"t":"A single-subscription stream","why":"Only one widget could listen; the others would get a <code>Bad state</code> error."},
+   {"t":"An <code>async*</code> function per widget","why":"That would run the producer once per widget: several downloads instead of one."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>A stream sends data events, maybe errors, then done. Read it with <code>await for</code> or <code>listen</code>.</li>
+        <li><code>async*</code> + <code>yield</code> make a stream; the body starts on listen and stops at the next <code>yield</code> after cancel.</li>
+        <li><code>StreamController</code> makes a stream from anywhere; stop work in <code>onCancel</code>, and always <code>close()</code> it.</li>
+        <li>Single-subscription: one listener ever. Broadcast: many listeners, no buffering.</li>
+        <li>The package's replies are streams; cancelling the subscription stops the model.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/stream-marbles.js"></script>
+<script src="../assets/widgets/stream-pipeline.js"></script>
+</body>
+</html>

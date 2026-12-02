@@ -16,7 +16,7 @@ window.SITE = {
   modules: [
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
     { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45 },
-    { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60, soon: true },
+    { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60 },
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75, soon: true },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45, soon: true },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50, soon: true },
@@ -40,7 +40,12 @@ window.SITE = {
     { id: "event-loop", term: "Event loop", def: "The loop that runs Dart code: it takes one piece of work from a queue (microtasks first, then events such as timers, I/O and taps), runs it to the end, then takes the next." },
     { id: "microtask", term: "Microtask", def: "A small job on the microtask queue. The event loop runs every waiting microtask before it takes the next event." },
     { id: "completer", term: "Completer", def: "A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures." },
-    { id: "jank", term: "Jank", def: "Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second)." }
+    { id: "jank", term: "Jank", def: "Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second)." },
+    { id: "async-star", term: "async*", def: "Marks a function as an asynchronous generator. It returns a Stream; each yield adds one value. The body starts when the stream is listened to." },
+    { id: "subscription", term: "StreamSubscription", def: "The handle returned by Stream.listen. Use it to pause, resume or cancel your listening." },
+    { id: "stream-controller", term: "StreamController", def: "An object that makes a stream you feed by hand: add data or errors, then close() it. Its onListen and onCancel callbacks tell you when to start and stop work." },
+    { id: "broadcast-stream", term: "Broadcast stream", def: "A stream that allows any number of listeners. Each listener only gets events added after it started listening." },
+    { id: "backpressure", term: "Backpressure", def: "Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -55,6 +60,12 @@ window.SITE = {
     { title: "M01 · Errors in async code", url: "learn/01-futures.html#errors", text: "try catch await unhandled exception unawaited" },
     { title: "M01 · Future.wait and timeout", url: "learn/01-futures.html#several", text: "Future.wait parallel timeout TimeoutException" },
     { title: "M01 · Completer", url: "learn/01-futures.html#completer", text: "Completer callback to future complete completeError" },
-    { title: "M01 · Heavy work blocks the UI", url: "learn/01-futures.html#blocking", text: "jank frame 16 ms busy loop isolate" }
+    { title: "M01 · Heavy work blocks the UI", url: "learn/01-futures.html#blocking", text: "jank frame 16 ms busy loop isolate" },
+    { title: "M02 · await for and listen", url: "learn/02-streams.html#consume", text: "read consume stream await for listen onError onDone" },
+    { title: "M02 · async* and yield", url: "learn/02-streams.html#produce", text: "generator async* yield body starts on listen" },
+    { title: "M02 · Cancel a stream", url: "learn/02-streams.html#walkthrough", text: "cancel break subscription finally producer stops" },
+    { title: "M02 · StreamController", url: "learn/02-streams.html#controller", text: "StreamController onListen onCancel close sync" },
+    { title: "M02 · Single-subscription vs broadcast", url: "learn/02-streams.html#single-broadcast", text: "already been listened to broadcast asBroadcastStream" },
+    { title: "M02 · Errors, pause, map, where, take", url: "learn/02-streams.html#errors-cancel", text: "error pause resume backpressure map where take transform" }
   ]
 };

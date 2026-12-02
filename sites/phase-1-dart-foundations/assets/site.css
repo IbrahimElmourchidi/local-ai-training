@@ -62,3 +62,20 @@
 .po-real { margin: .3rem 0; padding: .5rem .7rem; }
 .po-ok { color: var(--ok); }
 .po-bad { color: var(--bad); }
+
+/* stream-marbles + stream-pipeline widgets (M02) */
+.sm-grid { display: grid; gap: .6rem; }
+.sm-box { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .7rem; background: var(--surface); }
+.sm-box.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.sm-label { font-size: .78rem; color: var(--muted); margin-bottom: .3rem; }
+.sm-label strong { color: var(--text); font-weight: 600; }
+.sm-val { font: .88rem/1.5 var(--mono); }
+.sm-log { white-space: pre-wrap; }
+.sm-line, .sp-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-height: 1.8rem; border-bottom: 2px solid var(--border); padding-bottom: .3rem; }
+.sm-m { display: inline-block; padding: .1em .5em; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 999px; font: .8rem/1.4 var(--mono); }
+.sm-err { border-color: var(--bad); background: var(--bad-soft, transparent); }
+.sm-done { font: 700 1.1rem/1 var(--mono); color: var(--text); padding: 0 .2rem; }
+.sp-code { margin: .5rem 0; }
+.sp-stages { display: grid; gap: .55rem; }
+.sp-label { font-size: .78rem; color: var(--muted); }
+.sp-note { font-size: .82rem; }
