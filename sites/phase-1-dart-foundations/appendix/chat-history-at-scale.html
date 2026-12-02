@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2 · How big AI services keep a chat's history · Phase 1</title>
+<meta name="description" content="DeepSeek, GLM and other chat services also resend the whole conversation. What the 'vectors' really are, and what big servers add on top.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="appendix" data-appendix="chat-history-at-scale">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">A2 · How big AI services keep a chat's history</h1>
+    <p class="lead">A side topic: you don't need it to continue the course. It follows <a href="../learn/00-welcome.html#whole-chat">M00 · Does the session send the whole chat every time?</a> and answers the next question: do big services like DeepSeek or GLM do something smarter, perhaps with vectors?</p>
+    <p>Short answer: they also send the whole conversation with every message. Vectors are involved, but not as a memory of the chat. They're a saved copy of the model's work on the prompt, the same idea the package uses on a smaller scale.</p>
+
+    <h2 id="stateless">They resend the whole chat too</h2>
+    <p>DeepSeek's API guide says it directly: its <code>/chat/completions</code> API is "stateless". The server keeps no record of earlier messages, so your app keeps the list and sends all of it with every request. A request for the second message looks like this:</p>
+<pre data-lang="json"><code>{
+  "messages": [
+    { "role": "system",    "content": "You are a friendly finance assistant." },
+    { "role": "user",      "content": "How can I save more?" },
+    { "role": "assistant", "content": "Track your spending for a month." },
+    { "role": "user",      "content": "What should I track first?" }
+  ]
+}</code></pre>
+    <p>The server turns this list into one prompt in its model's own format, just like <code>BitNetSession</code> does with its template. GLM's API (Z.ai) and the other big chat APIs take the same kind of list.</p>
+
+    <h2 id="kv-cache">The "vectors" are the KV cache</h2>
+    <p>To read a prompt, a model computes two lists of numbers (vectors), a <em>key</em> and a <em>value</em>, for every token, in every layer. Together they're the <a class="term" href="../glossary.html#term-kv-cache">KV cache</a>. Producing the reply needs them, and computing them is the slow part of reading a long prompt.</p>
+    <p>If a new prompt starts with the same tokens as an earlier one, the server can keep those vectors and compute only the new tokens. That's why resending the whole chat isn't as wasteful as it sounds:</p>
+    <ul>
+      <li><strong>DeepSeek</strong> turns this on for every user ("context caching on disk"). Each response reports how many prompt tokens came from the cache (<code>prompt_cache_hit_tokens</code>) and how many were computed (<code>prompt_cache_miss_tokens</code>). Cached tokens cost less. A hit needs a matching start: the cache only helps for the part of the prompt that begins the same way.</li>
+      <li><strong>GLM (Z.ai)</strong> does the same automatically ("implicit caching") and reports the reused tokens as <code>cached_tokens</code>.</li>
+    </ul>
+    <p>This is exactly what <code>bn_prompt</code> in the package's <code>native/bn_core.inc</code> does: keep the longest common start, compute the rest.</p>
+
+    <h2 id="extras">What big servers add on top</h2>
+    <h3 id="many-caches">Many caches at once</h3>
+    <p>A server answers many users at the same time, so it keeps KV caches for many prompts and finds the one that matches. vLLM calls this <em>automatic prefix caching</em>: a new request that starts like an earlier one reuses its cached part. SGLang's <em>RadixAttention</em> "retains the KV cache for both prompts and generation results in a radix tree", a structure that shares common beginnings. The package keeps one cache per engine: two chats on one engine take turns throwing each other's cache away.</p>
+
+    <h3 id="smaller-cache">Smaller vectors</h3>
+    <p>The KV cache is big. In the package, the default model's cache for a 4,096-token window is 300 MiB. DeepSeek designed its models to need less: in the DeepSeek-V2 paper, Multi-head Latent Attention (MLA) works by "compressing the Key-Value (KV) cache into a latent vector". A smaller cache means longer chats fit in the same memory.</p>
+
+    <h3 id="summaries">Summaries when the chat gets too long</h3>
+    <p>Every model has a window: a maximum number of tokens it can read. When a conversation outgrows it, some apps replace the oldest messages with a short summary written by the model, so the gist survives. Coding assistants do this too: Claude Code's <code>/compact</code> command replaces the conversation so far with a summary. The package simply drops the oldest messages (at most 12 entries are kept), so the model forgets them completely.</p>
+
+    <h3 id="memory">"Memory" across chats</h3>
+    <p>Some chat apps remember facts from earlier conversations. Here vectors play a different role. A common method is retrieval: store notes as <a class="term" href="../glossary.html#term-embedding">embeddings</a> (vectors of numbers that capture what a text means), find the notes closest to the new message, and paste them into the prompt <em>as text</em>. The model still only ever reads text.</p>
+    <p>The package has a simpler cousin of this: <code>BitNetRag</code> (<code>lib/src/rag/bitnet_rag.dart</code>) finds matching chunks of your documents with BM25, a keyword-scoring method, and adds them to the prompt of <code>assist()</code>.</p>
+
+    <h2 id="compare">Side by side</h2>
+    <table>
+      <thead><tr><th></th><th>Big chat services</th><th><code>bitnet_flutter_ai</code> 0.3.0-beta.1</th></tr></thead>
+      <tbody>
+        <tr><td>Sends the whole chat each time</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Reuses the matching start (KV cache)</td><td>Yes, for many prompts and users at once</td><td>Yes, one cache per engine</td></tr>
+        <tr><td>Chat longer than the window</td><td>Drop or summarise old messages</td><td>Drop the oldest (max 12 entries)</td></tr>
+        <tr><td>Memory across chats</td><td>Some apps, with retrieval</td><td>No (<code>BitNetRag</code> works on your documents, not past chats)</td></tr>
+      </tbody>
+    </table>
+    <aside class="callout note">
+      <span class="callout-title">Measured on this package</span>
+      <p>We ran a 10-message chat against the real model with this package version. Until the 12-entry limit, each new prompt reused everything up to the previous reply (the reply itself was computed again, because of a small tokenizing detail). From the 7th message on, the oldest messages were dropped, the start of the prompt changed, and only the first 15 tokens (the opening, with the system prompt) were reused: about 300 tokens were computed again for every message. A phone feels that. Dropping messages in bigger blocks, and keeping a summary of them, are the usual fixes.</p>
+    </aside>
+    <p>How the KV cache works inside, and why the matching start matters so much, is Phase 6.</p>
+
+    <h2 id="sources">Sources</h2>
+    <ul>
+      <li>DeepSeek API docs: <a href="https://api-docs.deepseek.com/guides/multi_round_chat">Multi-round conversation</a>, <a href="https://api-docs.deepseek.com/guides/kv_cache">Context caching</a>.</li>
+      <li>Z.ai docs: <a href="https://docs.z.ai/guides/capabilities/cache">Context caching</a>.</li>
+      <li>vLLM docs: <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html">Automatic prefix caching</a>.</li>
+      <li>LMSYS blog: <a href="https://lmsys.org/blog/2024-01-17-sglang/">SGLang and RadixAttention</a> (2024-01-17).</li>
+      <li>DeepSeek-AI: <a href="https://arxiv.org/abs/2405.04434">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a> (MLA).</li>
+      <li>Package code at <code>f18e6d7</code>: <code>native/bn_core.inc</code> (<code>bn_prompt</code>), <code>lib/src/session/bitnet_session.dart</code>, <code>lib/src/rag/</code>. The measurement used <code>flutter test</code> with the package's Linux library and the BitNet 2B-4T model.</li>
+    </ul>
+    <p><a href="../learn/00-welcome.html#whole-chat">← Back to M00 · Does the session send the whole chat every time?</a></p>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+</body>
+</html>

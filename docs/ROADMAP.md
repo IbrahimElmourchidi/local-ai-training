@@ -52,6 +52,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | `learn/index.html` | done |
 | `playground.html` | todo |
 | `glossary.html` | drafted (grows with each module) |
+| `appendix/` (side topics, D-013) | started 2026-12-02: A1 SDK versions, A2 chat history at scale (waiting for your review) |
 | `cheatsheet.html` | todo |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |

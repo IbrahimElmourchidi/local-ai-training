@@ -205,6 +205,8 @@ th { color: var(--muted); font-weight: 600; font-size: .9em; }
   color: var(--muted); margin: 1.2rem .5rem .4rem;
 }
 .sidebar h2:first-child { margin-top: .3rem; }
+.sidebar h2 a.sidebar-h { display: inline; padding: 0; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sidebar h2 a.sidebar-h:hover { background: none; color: var(--text); }
 .sidebar ul { list-style: none; margin: 0; padding: 0; }
 .sidebar li + li { margin-top: 1px; }
 .sidebar a {
@@ -349,6 +351,9 @@ th { color: var(--muted); font-weight: 600; font-size: .9em; }
 .callout.note .callout-title::before { content: "ℹ "; }
 .callout.tip  .callout-title::before { content: "✓ "; color: var(--ok); }
 .callout.warn .callout-title::before { content: "⚠ "; color: var(--warn); }
+/* Side topic: a one-line pointer from a module to an optional appendix page. */
+.callout.side { --c: var(--muted); }
+.callout.side .callout-title::before { content: "↗ "; }
 
 /* Cards (interactive / structured sections) */
 .card {

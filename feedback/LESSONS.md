@@ -36,6 +36,18 @@ Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 - status: active
 - folded into: —
 
+### L-003 — Side topics go to an appendix page, not into the module
+- from: N-007 (also fits N-004, N-005)
+- why: the learner wants to check non-core questions ("why this version?")
+  without being pulled off the main path, and wants them answered in depth.
+- how to apply: when a module touches a question that isn't needed to
+  continue, give it one `callout side` line that links to
+  `appendix/<slug>.html`, and write the full answer there (SITE_SPEC §4b).
+  Learner questions that are side topics become new appendix entries.
+- applies to: content, design
+- status: active
+- folded into: docs/SITE_SPEC.md §4b, D-013
+
 ---
 
 <!-- Lesson template

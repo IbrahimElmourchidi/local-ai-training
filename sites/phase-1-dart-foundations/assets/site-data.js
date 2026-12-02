@@ -25,6 +25,12 @@ window.SITE = {
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45 },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60 }
   ],
+  /* Appendix: optional side topics, one page each in appendix/<slug>.html
+     (docs/SITE_SPEC.md §4b). Not counted in module progress or phase time. */
+  appendix: [
+    { id: "A1", slug: "sdk-versions", title: "Why the package needs Dart 3.14 and Flutter 3.50", summary: "What a minimum SDK version means, what really forces it, and how to choose one for your own package.", minutes: 15, text: "sdk constraint environment pubspec language version minimum version solving failed wildcard trailing comma jnigen objective_c dart migrate" },
+    { id: "A2", slug: "chat-history-at-scale", title: "How big AI services keep a chat's history", summary: "DeepSeek, GLM and others also resend the whole chat. What the 'vectors' really are, and what they add on top.", minutes: 15, text: "deepseek glm z.ai stateless api context caching kv cache prefix vllm sglang radixattention mla latent vector memory embeddings summary compact" }
+  ],
   /* Keep in step with glossary.html (same ids, same definitions). */
   glossary: [
     { id: "ffi", term: "dart:ffi", def: "The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web." },
@@ -73,7 +79,11 @@ window.SITE = {
     { id: "matcher", term: "Matcher", def: "An object that describes what a test expects, used with expect or expectLater: equals, hasLength, isA<T>(), throwsA, emitsInOrder." },
     { id: "fake", term: "Fake", def: "A small working stand-in for a real dependency, written for tests, like the package's FakeEngine that streams scripted tokens." },
     { id: "mock", term: "Mock", def: "A stand-in whose answers each test scripts (when … thenReturn) and whose calls can be checked (verify). mocktail creates them without code generation." },
-    { id: "dependency-injection", term: "Dependency injection", def: "Passing the objects a class needs (such as an engine) into its constructor instead of creating them inside, so tests can pass a fake." }
+    { id: "dependency-injection", term: "Dependency injection", def: "Passing the objects a class needs (such as an engine) into its constructor instead of creating them inside, so tests can pass a fake." },
+    { id: "embedding", term: "Embedding", def: "A list of numbers (a vector) that represents what a piece of text means. Texts with similar meaning get nearby vectors, so a search can find related notes." },
+    { id: "kv-cache", term: "KV cache", def: "The key and value vectors a language model computes for every token of the prompt, in every layer. Kept between calls so a prompt that starts the same way isn't computed again." },
+    { id: "language-version", term: "Language version", def: "The Dart version whose language features a package's code may use. By default it is the lower bound of the SDK constraint in pubspec.yaml." },
+    { id: "sdk-constraint", term: "SDK constraint", def: "The environment entry in pubspec.yaml that says which Dart (and Flutter) versions a package works with, like sdk: ^3.14.0. Older SDKs can't install the package." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },

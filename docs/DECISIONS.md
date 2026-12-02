@@ -145,3 +145,18 @@ both, with identical ids and definitions. The glossary page is built as soon
 as the first module uses a term (Phase 1: with M00).
 **Consequences:** Two copies to keep in step; checked by hand when a module
 is added (a future check script could compare them).
+
+## D-013 — 2026-12-02 — Appendix pages for side topics
+
+**Context:** N-007: the learner asked why the package needs Dart 3.14 and
+Flutter 3.50, and proposed: "add an explanation for something like this in
+an appendix. then the reader can check it if he wanted without been deviated
+by not a core idea". Earlier side questions (N-004, N-005) had no good home.
+**Decision:** Every phase site gets `appendix/` (index + one page per side
+topic, ids A1, A2 …) driven by `SITE.appendix`. A module links to it with a
+one-line `callout side`. Anatomy in `docs/SITE_SPEC.md` §4b. No top-bar item
+(the top bar is already full at 1024px, see N-002); the appendix is in the
+sidebar, the breadcrumb and search.
+**Consequences:** Modules stay focused; side questions get full, sourced
+answers. Appendix time is not part of the phase's learner time.
+

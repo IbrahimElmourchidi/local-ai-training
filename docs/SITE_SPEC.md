@@ -50,6 +50,9 @@ sites/phase-N-<slug>/
 ├── glossary.html           Terms, A–Z, with anchors (#term-isolate)
 ├── capstone.html           Phase project
 ├── resources.html          Official docs, books, videos (verified links)
+├── appendix/
+│   ├── index.html          All side topics (cards from SITE.appendix)
+│   └── <slug>.html         One side topic per page (A1, A2 …)
 ├── assets/
 │   ├── core/               COPIED from shared/ by tools/sync-shared.sh
 │   │   ├── core.css
@@ -119,6 +122,28 @@ correct relative links from any depth.
 17. Previous / Next cards (generated) + "Report a problem" (opens a
     `mailto:`-free local note: shows the module id to copy).
 18. Footer: phase name, package snapshot commit, "last reviewed" date.
+
+## 4b. Appendix pages (side topics) — from L-003
+
+A learner question that is worth answering but isn't needed to continue
+(why a version number, how big systems do it, history, trade-offs) gets an
+**appendix page**, not a long detour inside the module.
+
+- File: `appendix/<slug>.html`, `data-page="appendix"`,
+  `data-appendix="<slug>"`, `data-root="../"`. Listed in
+  `SITE.appendix` (`id` "A1", `slug`, `title`, `summary`, `minutes`,
+  `text` for search). core.js adds them to the sidebar (under "Appendix"),
+  the breadcrumb, search and `appendix/index.html` (`data-appendix-list`).
+- At the spot in the module: one short callout, nothing more:
+  `<aside class="callout side"><span class="callout-title">Side topic
+  (optional)</span><p><a href="../appendix/<slug>.html">A1 · Title</a>:
+  one line on what it answers.</p></aside>`
+- Page anatomy: h1 "A<n> · Title"; lead that says it's optional and links
+  back to the exact spot it came from; the short answer first; sections
+  with evidence (real output, quotes with sources); what it means for the
+  learner's own package; Sources; a "← Back to …" link.
+- Same accuracy rules as modules. No quiz required. Not counted in
+  module progress or in the phase's learner time.
 
 ## 5. Shared components (`shared/core.css` + `shared/core.js`)
 

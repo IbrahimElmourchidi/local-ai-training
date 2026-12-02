@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A1 · Why the package needs Dart 3.14 and Flutter 3.50 · Phase 1</title>
+<meta name="description" content="What a minimum SDK version means, what really forces bitnet_flutter_ai's minimum, and how to choose one for your own package.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="appendix" data-appendix="sdk-versions">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">A1 · Why the package needs Dart 3.14 and Flutter 3.50</h1>
+    <p class="lead">A side topic: you don't need it to continue the course. It answers a question from <a href="../learn/00-welcome.html#setup">M00 · Set up your tools</a>: why does the package ask for at least Dart 3.14 and Flutter 3.50, and what's in those versions that older ones don't have?</p>
+    <p>Short answer: almost nothing in the code needs 3.14. The package's code needs Dart 3.13, its dependencies need Dart 3.10, and 3.14 is simply the version the release was built and tested with. The rest of this page shows how we found that out, so you can check any package the same way.</p>
+
+    <h2 id="where">Where the minimum is written</h2>
+    <p>Every package states the SDK versions it works with in <code>pubspec.yaml</code>, under <code>environment</code>. This is the package's:</p>
+<pre data-lang="yaml" data-file="pubspec.yaml"><code>environment:
+  sdk: ^3.14.0
+  flutter: "&gt;=3.50.0"</code></pre>
+    <ul>
+      <li><strong><code>sdk: ^3.14.0</code></strong> is the <a class="term" href="../glossary.html#term-sdk-constraint">SDK constraint</a> for Dart. The caret means "3.14.0 or newer, but below 4.0.0" (the same rule as dependency versions in <a href="../learn/08-api-design.html#semver">M08</a>).</li>
+      <li><strong><code>flutter: "&gt;=3.50.0"</code></strong> is a plain range: Flutter 3.50.0 or newer, with no upper limit.</li>
+    </ul>
+
+    <h2 id="older-sdk">What happens on an older SDK</h2>
+    <p>Pub refuses to install the package. You can see the real message without an old SDK: make a small package, set its minimum one step above your own SDK, and run <code>dart pub get</code>. On Dart 3.14, with <code>sdk: ^3.15.0</code>:</p>
+<pre data-lang="text"><code>Resolving dependencies...
+The current Dart SDK version is 3.14.0.
+
+Because demo_app requires SDK version ^3.15.0, version solving failed.
+
+
+You can try the following suggestion to make the pubspec resolve:
+* Try using the Dart SDK version: 3.15.0. See https://dart.dev/get-dart.</code></pre>
+    <p>And the Flutter side, on Flutter 3.50.1 with <code>flutter: "&gt;=3.51.0"</code>, running <code>flutter pub get</code>:</p>
+<pre data-lang="text"><code>Resolving dependencies...
+The current Flutter SDK version is 3.50.1.
+
+Because demo_flutter requires Flutter SDK version &gt;=3.51.0, version solving failed.
+Failed to update packages.</code></pre>
+    <p>So the minimum is a hard gate: an app on an older SDK can't use the package at all.</p>
+
+    <h2 id="language-version">The minimum also sets the language version</h2>
+    <p>The lower bound does a second job. The Dart docs: "Each package has a default language version equal to the lower bound of the SDK constraint in the pubspec.yaml file." The <a class="term" href="../glossary.html#term-language-version">language version</a> decides which language features the package's code may use. With <code>^3.14.0</code>, the code may use everything up to Dart 3.14. If you lowered the minimum to 3.5, any newer feature in the code would stop compiling.</p>
+    <p>That gives us a way to test what the code needs, below.</p>
+
+    <h2 id="history">When the package raised it</h2>
+    <table>
+      <thead><tr><th>Release</th><th>Date</th><th><code>sdk</code></th><th><code>flutter</code></th></tr></thead>
+      <tbody>
+        <tr><td>0.2.0-beta.1</td><td>2026-08-11</td><td><code>^3.5.0</code></td><td><code>&gt;=3.24.0</code></td></tr>
+        <tr><td>0.3.0-beta.1</td><td>2026-11-13</td><td><code>^3.14.0</code></td><td><code>&gt;=3.50.0</code></td></tr>
+      </tbody>
+    </table>
+    <p>The <code>CHANGELOG.md</code> of 0.3.0-beta.1 gives the context. Under "Tooling / requirements":</p>
+    <blockquote><p>Minimum <strong>Dart 3.14 / Flutter 3.50</strong>. Android host apps need Gradle 9.3.1+ (Flutter 3.50 requirement); the plugin's Android module is now Java-only and builds under AGP 8 and AGP 9.</p></blockquote>
+    <p>And among the new features:</p>
+    <blockquote><p><strong>Dart 3.14 direct native interop:</strong> Android device queries use JNIgen bindings (<code>jnigen.yaml</code>), iOS/macOS use Foundation through <code>package:objective_c</code>. The MethodChannel is gone, so device queries also work from background isolates.</p></blockquote>
+    <p>In plain words: the same release changed how the package asks the phone for information. Before, it asked small Kotlin and Swift plugins for the phone's RAM, through a <em>MethodChannel</em>. Now Dart calls the Android and Apple system APIs directly, through generated bindings. The new device-health checks (free RAM, battery saver, temperature) use the same direct path. Phase 2 and Phase 3 cover both ways. The example app also moved to the Android build tools that Flutter 3.50 uses (Gradle 9).</p>
+    <p>The changelog doesn't name a Dart 3.14 feature that the code needs. So we checked.</p>
+
+    <h2 id="checked">What really needs a new version? We checked</h2>
+    <h3 id="deps">1. The dependencies</h3>
+    <p>A package can't support an SDK older than its dependencies support. These are the minimums of the dependency versions the package resolves to today (from each dependency's own <code>pubspec.yaml</code>):</p>
+    <table>
+      <thead><tr><th>Dependency</th><th>Version</th><th>Needs Dart</th><th>Needs Flutter</th></tr></thead>
+      <tbody>
+        <tr><td><code>objective_c</code></td><td>9.6.4</td><td>3.10</td><td>—</td></tr>
+        <tr><td><code>path_provider</code></td><td>2.1.6</td><td>3.10</td><td>3.38</td></tr>
+        <tr><td><code>ffigen</code> (dev only)</td><td>23.0.0</td><td>3.10</td><td>—</td></tr>
+        <tr><td><code>ffi</code></td><td>2.2.0</td><td>3.7</td><td>—</td></tr>
+        <tr><td><code>jni</code> / <code>jni_flutter</code></td><td>1.2.1 / 1.1.0</td><td>3.3</td><td>3.35.6</td></tr>
+        <tr><td><code>http</code>, <code>crypto</code>, <code>path</code></td><td>1.6.0, 3.0.8, 1.9.1</td><td>3.4</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p>The highest is <strong>Dart 3.10 / Flutter 3.38</strong>. The dependencies don't need 3.14. (The pubspec allows some older versions too, for example <code>path_provider: ^2.1.4</code>, which may need even less.)</p>
+
+    <h3 id="code">2. The code</h3>
+    <p>We copied the package, lowered its <code>sdk</code> minimum, and ran <code>dart analyze lib</code> with Dart 3.14. The analyzer then applies the older language version and reports every feature that's too new:</p>
+    <table>
+      <thead><tr><th>Minimum set to</th><th>Errors in <code>lib/</code></th><th>Which</th></tr></thead>
+      <tbody>
+        <tr><td><code>^3.5.0</code> (the old minimum)</td><td>3</td><td>one wildcard <code>_</code>, two trailing commas</td></tr>
+        <tr><td><code>^3.7.0</code> … <code>^3.12.0</code></td><td>2</td><td>two trailing commas</td></tr>
+        <tr><td><code>^3.13.0</code></td><td>0</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p><strong>The wildcard.</strong> <code>lib/src/engine/engine_native.dart</code> line 326 has a function with two parameters both named <code>_</code>:</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart"><code>_resolveModelPath = resolveModelPath ?? ((_, _) async =&gt; '/fake'),</code></pre>
+    <p>Before Dart 3.7, <code>_</code> was an ordinary name, so using it twice was "The name '_' is already defined". The Dart docs: "Dart 3.7 added support for wildcard variables to the language." Since then <code>_</code> means "I don't need this value" and can appear many times.</p>
+    <p><strong>The trailing commas.</strong> Both are in <code>lib/src/device/android/android_bindings.dart</code>, a file generated by JNIgen (its first line: <code>// AUTO GENERATED BY JNIGEN 1.0.1. DO NOT EDIT!</code>):</p>
+<pre data-lang="dart" data-file="lib/src/device/android/android_bindings.dart"><code>extension type PowerManager$OnThermalHeadroomChangedListener._(
+  jni$_.JObject _$this,
+) implements jni$_.JObject {</code></pre>
+    <p>Below language version 3.13 the analyzer says "The representation field can't have a trailing comma." The comma after <code>_$this</code> wasn't written by a person: <code>dart format</code> added it. The Dart 3.13 changelog lists this formatter change: "Write a trailing comma in split extension type representation clauses when formatting code at language version 3.13 or higher". So it's a formatting detail, not a feature the package needs.</p>
+
+    <h3 id="new-in-314">3. What's new in Dart 3.14</h3>
+    <p>The Dart 3.14 changelog has no "Language" section, only library and tool changes. Some of them: a new <code>dart migrate</code> command ("updates packages to a newer Dart SDK version"), <code>NativeFinalizer.callback</code> in <code>dart:ffi</code>, and new members in <code>dart:js_interop</code> such as <code>JSError</code>. A search of the package's <code>lib/</code> finds none of these.</p>
+    <aside class="callout warn">
+      <span class="callout-title">What this check can't prove</span>
+      <p>The analyzer test checks language features. It doesn't prove that every library function the package calls existed in older SDKs, or that the code behaves the same there. Only building and running the tests on that older SDK proves it. We only had Dart 3.14 to test with.</p>
+    </aside>
+
+    <h2 id="why-314">So why 3.14?</h2>
+    <p>Our reading (the package doesn't say this in so many words): 0.3.0-beta.1 was developed, built and tested with Dart 3.14 and Flutter 3.50, so that's what it promises. That's a reasonable rule: <strong>don't promise versions you haven't tested</strong>. The code could probably go down to Dart 3.13 (or 3.10 after reformatting the generated file), but someone would have to test the package on those SDKs first.</p>
+    <p>It's a trade-off:</p>
+    <ul>
+      <li><strong>Lower minimum:</strong> more apps can use your package, including apps that can't upgrade Flutter yet. But you must test on old SDKs, and you can't use newer language features.</li>
+      <li><strong>Higher minimum:</strong> less testing, newer features. But apps on older Flutter versions can't install your package until they upgrade.</li>
+    </ul>
+
+    <h2 id="your-package">Choosing the minimum for your own package</h2>
+    <ol>
+      <li>Start with the SDK version you develop and test with.</li>
+      <li>Want to support older SDKs? Lower the minimum, then run <code>dart pub get</code>, <code>dart analyze</code> and your tests on that older SDK (a CI job is the usual way).</li>
+      <li>Check your dependencies: you can't go below their minimums. <code>dart pub downgrade</code> picks the lowest versions your constraints allow, so you can test those too.</li>
+      <li>When you raise the minimum, say so in the changelog, as this package did. For apps it's a breaking change.</li>
+    </ol>
+
+    <h2 id="try">Try it yourself</h2>
+    <p>Make a throwaway package and watch pub refuse it:</p>
+<pre data-lang="bash"><code>dart create -t console version_test
+cd version_test
+dart --version        # say it prints 3.14.0
+# In pubspec.yaml, change the sdk line to one minor version above yours:
+#   sdk: ^3.15.0
+dart pub get          # version solving failed</code></pre>
+    <p>Then set it back below your version and run <code>dart pub get</code> again: it resolves.</p>
+
+    <h2 id="sources">Sources</h2>
+    <ul>
+      <li>Package <code>pubspec.yaml</code> and <code>CHANGELOG.md</code> at 0.3.0-beta.1 (<code>f18e6d7</code>); <code>pubspec.yaml</code> at 0.2.0-beta.1 (<code>9f1ef82</code>).</li>
+      <li>Dart docs, <a href="https://dart.dev/language/versioning">Language versioning</a>.</li>
+      <li>Dart docs, <a href="https://dart.dev/resources/language/evolution">Language evolution</a> (Dart 3.7: wildcard variables).</li>
+      <li><a href="https://github.com/dart-lang/sdk/blob/stable/CHANGELOG.md">Dart SDK changelog</a> (3.13.0 formatter changes; 3.14.0 libraries and tools).</li>
+      <li>Our own runs with Dart 3.14.0 / Flutter 3.50.1: <code>dart pub get</code>, <code>flutter pub get</code>, <code>dart analyze lib</code> on copies of the package.</li>
+    </ul>
+    <p><a href="../learn/00-welcome.html#setup">← Back to M00 · Set up your tools</a></p>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+</body>
+</html>

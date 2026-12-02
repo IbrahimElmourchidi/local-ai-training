@@ -46,6 +46,8 @@
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
       <dt id="term-dependency-injection">Dependency injection</dt>
       <dd>Passing the objects a class needs (such as an engine) into its constructor instead of creating them inside, so tests can pass a fake.</dd>
+      <dt id="term-embedding">Embedding</dt>
+      <dd>A list of numbers (a vector) that represents what a piece of text means. Texts with similar meaning get nearby vectors, so a search can find related notes.</dd>
       <dt id="term-error-type">Error (Dart type)</dt>
       <dd>Something thrown for a bug, such as RangeError or TypeError: a failure the programmer should have avoided. Fix the code instead of catching it.</dd>
       <dt id="term-event-loop">Event loop</dt>
@@ -70,6 +72,10 @@
       <dd>Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second).</dd>
       <dt id="term-kisweb">kIsWeb</dt>
       <dd>A Flutter constant that is true when the app was compiled for the web. Defined as bool.fromEnvironment('dart.library.js_interop').</dd>
+      <dt id="term-kv-cache">KV cache</dt>
+      <dd>The key and value vectors a language model computes for every token of the prompt, in every layer. Kept between calls so a prompt that starts the same way isn't computed again.</dd>
+      <dt id="term-language-version">Language version</dt>
+      <dd>The Dart version whose language features a package's code may use. By default it is the lower bound of the SDK constraint in pubspec.yaml.</dd>
       <dt id="term-llama-cpp">llama.cpp</dt>
       <dd>An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it.</dd>
       <dt id="term-main-isolate">Main isolate</dt>
@@ -100,6 +106,8 @@
       <dd>Dart's name for a Unicode code point: one number per Unicode symbol. String.runes lists them.</dd>
       <dt id="term-sdk">SDK</dt>
       <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
+      <dt id="term-sdk-constraint">SDK constraint</dt>
+      <dd>The environment entry in pubspec.yaml that says which Dart (and Flutter) versions a package works with, like sdk: ^3.14.0. Older SDKs can't install the package.</dd>
       <dt id="term-sealed">sealed</dt>
       <dd>A class modifier: all direct subtypes must be in the same library. The class can't be created itself, and a switch over it must handle every subtype.</dd>
       <dt id="term-semver">Semantic versioning</dt>

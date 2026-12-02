@@ -15,6 +15,8 @@
      data-page="learn"        top-nav item to mark (home|learn|playground|
                               cheatsheet|glossary|capstone|resources)
      data-module="02-streams" set on module pages only
+     data-appendix="sdk-versions" set on appendix entry pages only
+                              (with data-page="appendix")
 
    Sections
      1. Helpers and storage      8. Code blocks
@@ -33,11 +35,13 @@
   SITE.modules = SITE.modules || [];
   SITE.glossary = SITE.glossary || [];
   SITE.search = SITE.search || [];
+  SITE.appendix = SITE.appendix || [];
 
   var body = document.body;
   var ROOT = body.getAttribute("data-root") || "./";
   var MODULE = body.getAttribute("data-module") || "";
   var PAGE = body.getAttribute("data-page") || "";
+  var APPENDIX = body.getAttribute("data-appendix") || "";
   document.documentElement.classList.add("js");
 
   function $(sel, ctx) { return (ctx || document).querySelector(sel); }
@@ -67,6 +71,12 @@
     return -1;
   }
   function moduleUrl(m) { return ROOT + "learn/" + m.slug + ".html"; }
+  /* Appendix entries: optional side topics, one page each (SITE.appendix). */
+  function appendixUrl(a) { return ROOT + "appendix/" + a.slug + ".html"; }
+  function appendixBySlug(slug) {
+    for (var i = 0; i < SITE.appendix.length; i++) if (SITE.appendix[i].slug === slug) return i;
+    return -1;
+  }
   /* Unbuilt modules (soon: true in SITE.modules) and unbuilt pages (keys in
      SITE.soon) render as <a> without href: not a link, shown as "coming soon". */
   var SOON_ATTR = ' aria-disabled="true" title="Coming soon"';
@@ -203,7 +213,14 @@
       '<div class="drawer-close"><button class="btn ghost icon" type="button" aria-label="Close menu" data-menu-close>✕</button></div>' +
       '<div class="mobile-only"><h2>Site</h2><ul><li><a href="' + ROOT + 'index.html">Home</a></li>' + mobileNav +
       '<li><a href="' + esc(SITE.hubUrl || ROOT + "../index.html") + '">All phases</a></li></ul></div>' +
-      "<h2>Modules</h2><ul>" + items + "</ul>";
+      "<h2>Modules</h2><ul>" + items + "</ul>" +
+      (SITE.appendix.length ? '<h2><a class="sidebar-h" href="' + ROOT + 'appendix/index.html"' +
+        (PAGE === "appendix" && !APPENDIX ? ' aria-current="page"' : "") + ">Appendix</a></h2><ul>" +
+        SITE.appendix.map(function (a) {
+          var cur = a.slug === APPENDIX ? ' aria-current="page"' : "";
+          return '<li><a href="' + appendixUrl(a) + '"' + cur + '><span class="num">' + esc(a.id) +
+            '</span><span class="t">' + esc(a.title) + "</span></a></li>";
+        }).join("") + "</ul>" : "");
 
   }
 
@@ -251,9 +268,13 @@
     bc.setAttribute("aria-label", "Breadcrumb");
     var parts = ['<a href="' + ROOT + 'index.html">Home</a>'];
     var i = moduleBySlug(MODULE);
+    var ai = appendixBySlug(APPENDIX);
     if (i >= 0) {
       parts.push('<a href="' + ROOT + 'learn/index.html">Learn</a>');
       parts.push('<span aria-current="page">' + esc(SITE.modules[i].title) + "</span>");
+    } else if (ai >= 0) {
+      parts.push('<a href="' + ROOT + 'appendix/index.html">Appendix</a>');
+      parts.push('<span aria-current="page">' + esc(SITE.appendix[ai].id + " · " + SITE.appendix[ai].title) + "</span>");
     } else {
       var h1 = $("main h1");
       if (h1) parts.push('<span aria-current="page">' + esc(h1.textContent.trim()) + "</span>");
@@ -405,6 +426,17 @@
       box.classList.add("progress-summary");
       box.innerHTML = '<span>' + n + " of " + SITE.modules.length + ' modules complete</span><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' +
         SITE.modules.length + '" aria-valuenow="' + n + '" aria-label="Modules complete"><span style="width:' + Math.round(100 * n / t) + '%"></span></span>';
+    });
+  }
+
+  /* Appendix index: <div data-appendix-list></div> lists every entry. */
+  function initAppendixList() {
+    $$("[data-appendix-list]").forEach(function (box) {
+      box.innerHTML = '<ul class="module-cards">' + SITE.appendix.map(function (a) {
+        return '<li><a class="module-card" href="' + appendixUrl(a) + '"><span class="top"><span class="n">' + esc(a.id) +
+          "</span><span>" + esc(a.minutes) + " min</span></span><strong>" + esc(a.title) +
+          '</strong><span class="sub">' + esc(a.summary || "") + "</span></a></li>";
+      }).join("") + "</ul>";
     });
   }
 
@@ -813,6 +845,9 @@
       if (m.soon) return;
       items.push({ kind: "Module", title: "M" + pad2(m.n) + " · " + m.title, url: "learn/" + m.slug + ".html", text: m.subtitle || "" });
     });
+    SITE.appendix.forEach(function (a) {
+      items.push({ kind: "Appendix", title: a.id + " · " + a.title, url: "appendix/" + a.slug + ".html", text: (a.summary || "") + " " + (a.text || "") });
+    });
     SITE.search.forEach(function (s) { items.push({ kind: s.kind || "Section", title: s.title, url: s.url, text: s.text || "" }); });
     SITE.glossary.forEach(function (g) { items.push({ kind: "Glossary", title: g.term, url: "glossary.html#term-" + g.id, text: g.def }); });
     items.forEach(function (it) { it.t = it.title.toLowerCase(); it.x = it.text.toLowerCase(); });
@@ -1212,6 +1247,7 @@
     initComplete();
     initPrevNext();
     initModuleLists();
+    initAppendixList();
     initFooter();
     initGlossary();
     initSearch();

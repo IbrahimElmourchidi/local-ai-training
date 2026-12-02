@@ -52,6 +52,10 @@ dart --version</code></pre>
     <p>The <code>dart</code> line prints something like this:</p>
 <pre data-lang="text"><code>Dart SDK version: 3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on "linux_x64"</code></pre>
     <p>The package needs at least <strong>Dart 3.14</strong> and <strong>Flutter 3.50</strong>, and so does this course. If your versions are older, update Flutter first: <code>flutter upgrade</code>.</p>
+    <aside class="callout side">
+      <span class="callout-title">Side topic (optional)</span>
+      <p><a href="../appendix/sdk-versions.html">A1 · Why the package needs Dart 3.14 and Flutter 3.50</a>: what a minimum version means, and what really forces this one.</p>
+    </aside>
     <p>Then ask Flutter to check your whole setup:</p>
 <pre data-lang="bash"><code>flutter doctor      # a summary, one line per tool
 flutter doctor -v   # the same, with details for each tool</code></pre>
@@ -117,6 +121,10 @@ How can I save more?&lt;|eot_id|&gt;BITNETAssistant: <mark>Track your spending f
       <li><strong>Old messages are dropped.</strong> The session keeps at most 12 entries (<code>maxHistoryTurns</code>; a question and its reply are two). If the prompt would leave no room for the reply in the model's window, it drops the oldest messages first. The model then no longer knows what was in them.</li>
     </ul>
     <p>You can see the history yourself: <code>session.history</code> lists it, and <code>session.clearHistory()</code> starts a new conversation.</p>
+    <aside class="callout side">
+      <span class="callout-title">Side topic (optional)</span>
+      <p><a href="../appendix/chat-history-at-scale.html">A2 · How big AI services keep a chat's history</a>: DeepSeek and GLM resend the whole chat too. What the "vectors" are, and what big servers add on top.</p>
+    </aside>
 
     <h3 id="why-layers">Why so many layers?</h3>
     <ul>

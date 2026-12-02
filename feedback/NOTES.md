@@ -108,9 +108,16 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
   memory via summaries or embedding search). Page change deferred: the user
   asked to pause tutorial edits and focus on the BitNetSession issue. Candidate
   home: a later phase module on KV cache / sessions.
-- files: —
-- lesson: —
-- status: open
+- update 2026-12-02: tutorial edits resumed; answered as appendix entry A2
+  `appendix/chat-history-at-scale.html` (stateless APIs, DeepSeek/Z.ai
+  caching, vLLM/SGLang, MLA, summaries, embeddings, comparison with the
+  package and the measured reuse), linked from M00 #whole-chat; glossary
+  terms KV cache, Embedding. Sources verified (listed on the page).
+- files: sites/phase-1-dart-foundations/appendix/chat-history-at-scale.html,
+  learn/00-welcome.html, glossary.html, assets/site-data.js
+- lesson: L-003
+- status: applied
+- closed: 2026-12-02 (session 04)
 
 
 ### N-006 — Why does the package depend on Flutter? Dart-only support?
@@ -123,9 +130,45 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
   used for @immutable/@visibleForTesting, which come from package:meta; real
   Flutter ties are path_provider, rootBundle, jni_flutter and the plugin's
   native build). Page change deferred (tutorial edits paused).
+- update 2026-12-02: still deferred on purpose. The package is about to be
+  split into a pure-Dart core + Flutter plugin (package-work handover, Part
+  B); an appendix written now would be out of date. Write it (as an appendix
+  entry) once that lands.
 - files: —
-- lesson: —
+- lesson: L-003
 - status: open
+
+
+### N-007 — Why Dart 3.14 / Flutter 3.50 minimum? Put side topics in an appendix
+- date: 2026-12-02 · source: site-export (inbox/processed/2026-12-02-site-export.md)
+- where: sites/phase-1-dart-foundations/learn/00-welcome.html#setup (module p1-m00)
+- user's words:
+  > selected: "Dart 3.14 and Flutter 3.50,"
+  > why the package restrict using this at least version. what feature exist in this version doesn't exist in the previous versions. I think we should add an explanation for something like this in an appendix. then the reader can check it if he wanted without been deviated by not a core idea. and in the appendix we can discuss this not core idea in more details
+- type: missing + idea · scope: global · priority: P2
+- answer (checked): the package raised its minimum from Dart ^3.5 /
+  Flutter >=3.24 (0.2.0-beta.1) to ^3.14 / >=3.50 in 0.3.0-beta.1, the
+  release that moved device queries from a MethodChannel to JNIgen /
+  objective_c and the example to Flutter 3.50's Android toolchain. Measured:
+  dependencies need at most Dart 3.10 / Flutter 3.38; analyzing a copy with a
+  lower minimum gives 0 errors at ^3.13 (2 trailing commas that dart format
+  adds at language >=3.13 in JNIgen output below that; a wildcard `_`
+  below 3.7). Nothing 3.14-only is used. 3.14 is the tested version.
+- action: new appendix system (D-013, SITE_SPEC §4b, L-003): shared
+  core.js/core.css (sidebar section, breadcrumb, search, index list,
+  `callout side`), synced; `appendix/index.html`;
+  `appendix/sdk-versions.html` (A1) with real pub/analyzer output and
+  sources; side-topic callout in M00 #setup; glossary terms SDK constraint,
+  Language version. Tested: both themes, 375px, file://, no console errors,
+  contrast >=4.5:1, links OK.
+- files: shared/core.js, shared/core.css, sites/phase-1-dart-foundations/
+  appendix/*, learn/00-welcome.html, glossary.html, assets/site-data.js,
+  docs/SITE_SPEC.md, docs/DECISIONS.md, feedback/LESSONS.md
+- lesson: L-003
+- status: applied
+- closed: 2026-12-02 (session 04)
+
+(The same export also carried the N-004 note, unchanged: already recorded and applied.)
 
 ---
 

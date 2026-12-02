@@ -17,9 +17,12 @@ usable from Dart-only apps.
 
 ## 0. Ground rules for this work
 
-- **Ask the user before the first edit.** Ask whether to work on a new branch
-  (suggested: `fix/session-history` for Part A, `feat/dart-only-core` for
-  Part B). Don't commit to `main`, and don't push unless the user asks.
+- **Where the fixes go (decided by the user, 2026-12-02):** apply them
+  directly in this package, `/media/hema/work/Utanium/packages/bitnet_flutter_ai`.
+  Not a copy, not a patch file.
+- Work on a branch (suggested: `fix/session-history` for Part A,
+  `feat/dart-only-core` for Part B) unless the user says otherwise. Don't
+  push unless the user asks.
 - **No AI attribution:** no `Co-Authored-By` lines, no "Generated with"
   footers. The developer is the only author.
 - `example/pubspec.lock` already had uncommitted changes before this work
@@ -555,3 +558,48 @@ than compiling in the hook, because bitnet.cpp is a heavy CMake build.
 **Order with Part A:** do Part A first. The session code moves to the core
 package unchanged, so fixes made now carry over. After the split, the
 measuring test in §A.3 can run with `dart test`.
+
+---
+
+# Part C (optional, ask the user first) — The SDK minimum
+
+Measured in the tutorial project, 2026-12-02, with Dart 3.14.0 /
+Flutter 3.50.1. Details and sources are in the Phase 1 site:
+`sites/phase-1-dart-foundations/appendix/sdk-versions.html`.
+
+- `pubspec.yaml` asks for `sdk: ^3.14.0`, `flutter: ">=3.50.0"`. It was
+  `^3.5.0` / `>=3.24.0` in 0.2.0-beta.1.
+- **Dependencies** (versions resolved today) need at most Dart 3.10 /
+  Flutter 3.38:
+  - `objective_c` 9.6.4, `path_provider` 2.1.6 and `ffigen` 23 need
+    Dart 3.10;
+  - `path_provider` 2.1.6 needs Flutter 3.38;
+  - `jni` 1.2.1 / `jni_flutter` 1.1.0 need Flutter 3.35.6.
+- **Code.** A copy with a lower `sdk` minimum, run through `dart analyze lib`:
+
+  | Minimum | `lib/` errors |
+  |---|---|
+  | `^3.13.0` | 0 |
+  | `^3.7.0` … `^3.12.0` | 2 |
+  | `^3.5.0` | 3 |
+
+  - The two errors are trailing commas in extension type representation
+    clauses in the JNIgen output `lib/src/device/android/android_bindings.dart`
+    (lines 4270 and 4486). `dart format` writes those commas only at language
+    version 3.13 or higher.
+  - The third error, below 3.7, is the wildcard `(_, _)` in
+    `engine_native.dart:326`.
+- **Tests** analyze cleanly at `^3.10.0` and above.
+- Nothing 3.14-only is used. The Dart 3.14 changelog has no language
+  changes, and none of its new APIs appear in `lib/`.
+
+**Option:** lower the minimum to what is really needed, so more apps can use
+the package:
+- `^3.13.0` as is;
+- or `^3.10.0` after formatting the generated bindings at a lower language
+  version.
+
+Only do this together with a CI job (or a manual run) of `flutter test` on
+that older SDK: the analyzer check does not prove runtime behaviour. Flutter's
+minimum would follow the dependencies (3.38). Note that the example app uses
+the Flutter 3.50 Android toolchain (Gradle 9.5, AGP 9.3.1).
