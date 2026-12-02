@@ -1,0 +1,8 @@
+# Session log index
+
+One row per session, newest at the bottom. Details live in `logs/sessions/`.
+
+| Date | # | Agent | Topic | Outcome | Detail |
+|---|---|---|---|---|---|
+| 2026-12-02 | 01 | Claude Code (Opus 5.5) | Project setup | Workspace, rules, 7 curricula, roadmap, tools created; no site pages yet | `sessions/2026-12-02_01_project-setup.md` |
+| 2026-12-02 | 02 | Claude Code (Opus 5.5) | Feedback system, English only, git | Notes pipeline + phase gate added; repo created and pushed | `sessions/2026-12-02_02_feedback-and-git.md` |
