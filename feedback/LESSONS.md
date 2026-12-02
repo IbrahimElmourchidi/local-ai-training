@@ -7,10 +7,21 @@ notes that caused it. When a lesson becomes part of `docs/CONTENT_GUIDE.md` or
 
 | ID | Rule (imperative) | From notes | Applies to | Status |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| L-001 | State the full phase time estimate in every report and keep it in the roadmap | N-001 | process | active |
 
 Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 `retired` (no longer true; say why).
+
+### L-001 — State the full phase time estimate
+- from: N-001
+- why: the learner wants to plan how long a whole phase takes, not only each module.
+- how to apply: when reporting on a phase's modules, give the total learner
+  time (sum of module minutes from `site-data.js`/roadmap + capstone) next to
+  the per-module times; keep the "Learner time" column in `docs/ROADMAP.md`
+  in step when module minutes change.
+- applies to: process
+- status: active
+- folded into: —
 
 ---
 

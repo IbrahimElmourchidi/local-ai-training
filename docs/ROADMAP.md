@@ -5,15 +5,18 @@ Update this file at the end of every session.
 
 ## Overall
 
-| Phase | Site | Modules | Status |
-|---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | in progress (M00–M09 done, waiting for review; site pages + capstone todo) |
-| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | todo |
-| 3 | `sites/phase-3-native-interop` | 12 + capstone | todo |
-| 4 | `sites/phase-4-native-builds` | 10 + capstone | todo |
-| 5 | `sites/phase-5-web-wasm` | 9 + capstone | todo |
-| 6 | `sites/phase-6-on-device-ai` | 13 + capstone | todo |
-| 7 | `sites/phase-7-pro-release` | 11 + capstone | todo |
+| Phase | Site | Modules | Learner time (est.) | Status |
+|---|---|---|---|---|
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (475 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; site pages + capstone todo) |
+| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | todo |
+| 3 | `sites/phase-3-native-interop` | 12 + capstone | ~11.5 h (685 min) + capstone ~4 h ≈ 15.5 h | todo |
+| 4 | `sites/phase-4-native-builds` | 10 + capstone | ~10 h (585 min) + capstone ~4 h ≈ 14 h | todo |
+| 5 | `sites/phase-5-web-wasm` | 9 + capstone | ~8 h (465 min) + capstone ~3 h ≈ 11 h | todo |
+| 6 | `sites/phase-6-on-device-ai` | 13 + capstone | ~11 h (650 min) + capstone ~3 h ≈ 14 h | todo |
+| 7 | `sites/phase-7-pro-release` | 11 + capstone | ~8 h (485 min) + capstone ~3 h ≈ 11 h | todo |
+
+All seven phases: about 62 h of modules + about 23 h of capstones ≈ 85 h. Times are
+the curricula's module minutes summed; they change as modules are written (L-001).
 
 ## Foundation (shared)
 

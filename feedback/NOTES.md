@@ -10,7 +10,22 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 
 | ID | Date | Where | Type | Scope | Prio | Status | Lesson |
 |---|---|---|---|---|---|---|---|
-| _none yet_ | | | | | | | |
+| N-001 | 2026-12-02 | reports / roadmap | process | global | P2 | applied | L-001 |
+
+### N-001 — Give the full phase time estimate
+- date: 2026-12-02 · source: chat (after the M00–M09 report)
+- where: end-of-work reports; `docs/ROADMAP.md` (process)
+- user's words:
+  > NEXT time add full phase time estimage
+- type: process · scope: global · priority: P2
+- action: Read as the learner's total time for a whole phase (sum of module
+  minutes + capstone). Added a "Learner time" column to the ROADMAP overall
+  table for all 7 phases (module sums from the curricula + capstone); every
+  report that covers a phase's modules now states the phase total. Rule L-001.
+- files: docs/ROADMAP.md, feedback/LESSONS.md
+- lesson: L-001
+- status: applied
+- closed: 2026-12-02 (session 03)
 
 ---
 

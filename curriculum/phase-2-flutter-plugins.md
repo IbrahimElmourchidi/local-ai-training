@@ -5,7 +5,7 @@
 - Learner ends able to: create a plugin package, configure it per platform,
   talk to native code through channels (and know when not to), store and
   download large files reliably, and verify them.
-- Total time: ~7 hours + capstone (~3 h).
+- Total time: ~6 hours (370 min) + capstone (~3 h).
 
 ---
 
