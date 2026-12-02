@@ -8,6 +8,7 @@ notes that caused it. When a lesson becomes part of `docs/CONTENT_GUIDE.md` or
 | ID | Rule (imperative) | From notes | Applies to | Status |
 |---|---|---|---|---|
 | L-001 | State the full phase time estimate in every report and keep it in the roadmap | N-001 | process | active |
+| L-002 | Anything not built yet must look not-built wherever it appears; preview servers must serve what the instructions point to | N-002 | design, process | active |
 
 Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 `retired` (no longer true; say why).
@@ -20,6 +21,18 @@ Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
   the per-module times; keep the "Learner time" column in `docs/ROADMAP.md`
   in step when module minutes change.
 - applies to: process
+- status: active
+- folded into: —
+
+### L-002 — Unbuilt things must look unbuilt; preview links must work
+- from: N-002
+- why: top-bar items for unbuilt pages looked like normal links and did
+  nothing, and a leftover server on port 8000 made the preview URL 404.
+- how to apply: every place that names an unbuilt page or module (top bar,
+  sidebar, cards, prev/next) shows a visible "soon" tag, not only a
+  tooltip. Before giving the user a preview URL, request it and confirm a
+  200; stop old preview servers when their review is over.
+- applies to: design, process
 - status: active
 - folded into: —
 

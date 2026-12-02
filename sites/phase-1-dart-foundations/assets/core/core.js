@@ -170,7 +170,7 @@
     var hasSidebar = !!$("[data-sidebar]");
     var nav = NAV.map(function (n) {
       var cur = PAGE === n[0] ? ' aria-current="page"' : "";
-      return "<a" + pageHref(n[0], n[2]) + cur + ">" + n[1] + "</a>";
+      return "<a" + pageHref(n[0], n[2]) + cur + ">" + n[1] + (pageSoon(n[0]) ? SOON_TAG : "") + "</a>";
     }).join("");
     bar.innerHTML =
       (hasSidebar ? '<button class="btn ghost icon menu-btn" type="button" aria-label="Open menu" aria-expanded="false" data-menu-open>☰</button>' : "") +

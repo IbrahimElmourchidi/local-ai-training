@@ -11,6 +11,7 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 | ID | Date | Where | Type | Scope | Prio | Status | Lesson |
 |---|---|---|---|---|---|---|---|
 | N-001 | 2026-12-02 | reports / roadmap | process | global | P2 | applied | L-001 |
+| N-002 | 2026-12-02 | Phase 1 top bar (all pages) | design | global | P1 | applied | L-002 |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -24,6 +25,27 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
   report that covers a phase's modules now states the phase total. Rule L-001.
 - files: docs/ROADMAP.md, feedback/LESSONS.md
 - lesson: L-001
+- status: applied
+- closed: 2026-12-02 (session 03)
+
+### N-002 — Playground, cheat sheet, glossary, capstone "not working"
+- date: 2026-12-02 · source: chat
+- where: sites/phase-1-dart-foundations top bar (every page)
+- user's words:
+  > why playground and cheat sheet , glossary, capstone are not worknig?
+- type: design · scope: global · priority: P1
+- action: Two causes. (1) Playground, cheat sheet and capstone are not built
+  yet: the top bar rendered them as normal-looking links with no href and no
+  "soon" mark, so they looked broken. Top-bar items for unbuilt pages now show
+  a visible "soon" tag, muted style and a "Coming soon" tooltip (shared/core.js
+  + core.css, synced). (2) The glossary is built, but port 8000 was still
+  served by the old design-sample server in `shared/` from the design review,
+  so `cd sites && python3 -m http.server 8000` could not start and the URL I
+  gave returned 404. Stopped it; port 8000 now serves `sites/`.
+  Below 1440px the top bar drops the "Ctrl K" hint and tightens link
+  padding to make room; at 1024px the site name is still shortened with "…".
+- files: shared/core.js, shared/core.css, sites/phase-1-dart-foundations/assets/core/*
+- lesson: L-002
 - status: applied
 - closed: 2026-12-02 (session 03)
 

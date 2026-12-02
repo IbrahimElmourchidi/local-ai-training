@@ -600,7 +600,17 @@ ul.takeaways li::before { content: "✓"; position: absolute; left: 0; color: va
   flex: none; margin-left: auto; padding: 0 .4rem; border: 1px solid var(--border); border-radius: 999px;
   font-size: .72rem; font-weight: 500; line-height: 1.5; color: var(--muted); text-transform: lowercase;
 }
-.topnav .soon-tag { display: none; }
+/* Top bar: unbuilt pages are muted and carry a visible "soon" tag (from N-002:
+   without it they looked like broken links). */
+.topnav a:not([href]) { color: var(--muted); }
+.topnav .soon-tag { margin-left: .35rem; font-size: .68rem; }
+/* Room for the tags: below 1440px the search shortcut hint and the button
+   words give way so the site name isn't cut off. */
+@media (max-width: 1439.98px) {
+  .topnav { margin-left: .5rem; }
+  .topnav a { padding: .35rem .45rem; }
+  .topbar-actions kbd { display: none; }
+}
 @media (max-width: 600px) { .prevnext { grid-template-columns: 1fr; } .prevnext .next { grid-column: 1; } }
 
 /* 6. Overlays -------------------------------------------------------------- */
