@@ -12,9 +12,9 @@ Phase 1 scaffolded, M00 written)._
   cheat sheet: `shared/README.md`.
 - **Phase 1 scaffolded** (`sites/phase-1-dart-foundations/`): home
   `index.html`, `learn/index.html`, `assets/site.css`,
-  `assets/site-data.js` (all 10 modules flagged `soon: true`; pages
-  playground/cheatsheet/glossary/capstone/resources/level-quiz in
-  `SITE.soon`), empty `assets/widgets/`, synced `assets/core/`.
+  `assets/site-data.js` (M01–M09 flagged `soon: true`; pages
+  playground/cheatsheet/capstone/resources/level-quiz in `SITE.soon`),
+  `assets/widgets/`, synced `assets/core/`.
 - **Hub** `sites/index.html` drafted: self-contained, links Phase 1,
   phases 2–7 marked "coming later".
 - **M00 written** (`learn/00-welcome.html`, widgets `layer-map` and
