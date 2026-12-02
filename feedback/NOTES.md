@@ -112,6 +112,21 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 - lesson: —
 - status: open
 
+
+### N-006 — Why does the package depend on Flutter? Dart-only support?
+- date: 2026-12-02 · source: chat
+- where: reference package (BitNetSession issue work), not a page
+- user's words:
+  > ok, before plan the fix I want to understand why the package uses flutter_foundation? can we make the package avalable for dart only apps as well?
+- type: missing · scope: local · priority: P3
+- action: answered in chat after a test on a scratch copy (foundation is only
+  used for @immutable/@visibleForTesting, which come from package:meta; real
+  Flutter ties are path_provider, rootBundle, jni_flutter and the plugin's
+  native build). Page change deferred (tutorial edits paused).
+- files: —
+- lesson: —
+- status: open
+
 ---
 
 <!-- Entry template — copy below this line for each note
