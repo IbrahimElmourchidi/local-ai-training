@@ -244,38 +244,12 @@ dart analyze   # prints: No issues found!</code></pre>
         <noscript><p>The quiz needs JavaScript.</p></noscript>
         <script type="application/json">
 {"questions":[
- {"q":"On Android, which layer keeps the app's UI drawing smoothly while the model produces tokens?",
-  "options":[
-   {"t":"<code>BitNetSession</code>","why":"The session formats prompts and keeps history. It runs on the UI isolate, so it can't take heavy work away from it."},
-   {"t":"The inference isolate","ok":true,"why":"The native engine runs the model on a separate isolate with its own memory, so the UI isolate is free to draw frames."},
-   {"t":"The C bridge","why":"The bridge is called from the worker isolate. By itself it runs on whichever thread calls it, so it doesn't protect the UI."},
-   {"t":"llama.cpp","why":"llama.cpp does the heavy work. Called from the UI isolate, it would freeze the app."}]},
- {"q":"What does this import in <code>bitnet_engine.dart</code> do?",
-  "code":"import 'engine_native.dart'\n    if (dart.library.js_interop) 'engine_web.dart';",
-  "options":[
-   {"t":"Loads both files and picks one at runtime","why":"Only one file is compiled into the app. The choice is made at compile time."},
-   {"t":"Uses <code>engine_web.dart</code> when compiling for the web, otherwise <code>engine_native.dart</code>","ok":true,"why":"<code>dart:js_interop</code> exists only on web targets, so the condition is true only there. Module 06 covers conditional imports."},
-   {"t":"Imports <code>dart:js_interop</code> into the native engine","why":"The condition only checks whether that library exists. It doesn't import it."}]},
- {"q":"Why does the package call its own small C bridge instead of calling llama.cpp's C API directly from Dart?",
-  "options":[
-   {"t":"Dart can't call C functions","why":"It can: that's what <code>dart:ffi</code> is for. The bridge itself is called through <code>dart:ffi</code>."},
-   {"t":"To expose only the few functions the package needs, behind a small interface it controls","ok":true,"why":"The header calls it a \"thin C ABI over the llama.cpp C API, exposing only what bitnet_flutter_ai needs\". Less surface means less to get wrong on the Dart side."},
-   {"t":"Because C code runs faster when it goes through a bridge","why":"An extra function call doesn't make anything faster. The reason is a smaller, simpler interface."}]},
- {"q":"In a browser, what runs the model?",
-  "options":[
-   {"t":"An isolate calling C through <code>dart:ffi</code>","why":"<code>dart:ffi</code> isn't available on the web; a web build that imports it fails to compile."},
-   {"t":"A Web Worker running the C code compiled to WebAssembly","ok":true,"why":"The web engine talks to it through <code>dart:js_interop</code>. Phase 5 covers this path."},
-   {"t":"A server, because browsers can't run models","why":"The package runs the model inside the browser. No server is involved."}]},
- {"q":"You're inside the folder <code>hello_dart</code> made by <code>dart create</code>. Which file does <code>dart run</code> start?",
-  "options":[
-   {"t":"<code>lib/hello_dart.dart</code>","why":"<code>lib/</code> holds library code to import. It has no <code>main()</code> to start."},
-   {"t":"<code>bin/hello_dart.dart</code>","ok":true,"why":"With no file name, <code>dart run</code> runs the package's main program: <code>bin/&lt;package name&gt;.dart</code>."},
-   {"t":"<code>test/hello_dart_test.dart</code>","why":"Tests run with <code>dart test</code>, not <code>dart run</code>."}]},
- {"q":"An app wants to use <code>BitNetSession</code>. What should it import?",
-  "options":[
-   {"t":"<code>package:bitnet_flutter_ai/bitnet_flutter_ai.dart</code>","ok":true,"why":"The main file exports everything that's public, <code>BitNetSession</code> included."},
-   {"t":"<code>package:bitnet_flutter_ai/src/session/bitnet_session.dart</code>","why":"It works, but <code>src/</code> is the package's private implementation and can change without warning. The analyzer's <code>implementation_imports</code> lint warns about it."},
-   {"t":"Nothing. Flutter apps see every package class automatically","why":"Dart needs an import for every library you use."}]}
+ {"q": "On Android, which layer keeps the app's UI drawing smoothly while the model produces tokens?", "options": [{"t": "<code>BitNetSession</code>", "why": "The session formats prompts and keeps history. It runs on the UI isolate, so it can't take heavy work away from it."}, {"t": "The inference isolate", "ok": true, "why": "The native engine runs the model on a separate isolate with its own memory, so the UI isolate is free to draw frames."}, {"t": "The C bridge", "why": "The bridge is called from the worker isolate. By itself it runs on whichever thread calls it, so it doesn't protect the UI."}, {"t": "llama.cpp", "why": "llama.cpp does the heavy work. Called from the UI isolate, it would freeze the app."}]},
+ {"q": "What does this import in <code>bitnet_engine.dart</code> do?", "code": "import 'engine_native.dart'\n    if (dart.library.js_interop) 'engine_web.dart';", "options": [{"t": "Uses <code>engine_web.dart</code> when compiling for the web, otherwise <code>engine_native.dart</code>", "ok": true, "why": "<code>dart:js_interop</code> exists only on web targets, so the condition is true only there. Module 06 covers conditional imports."}, {"t": "Loads both files and picks one at runtime", "why": "Only one file is compiled into the app. The choice is made at compile time."}, {"t": "Imports <code>dart:js_interop</code> into the native engine", "why": "The condition only checks whether that library exists. It doesn't import it."}]},
+ {"q": "Why does the package call its own small C bridge instead of calling llama.cpp's C API directly from Dart?", "options": [{"t": "Dart can't call C functions", "why": "It can: that's what <code>dart:ffi</code> is for. The bridge itself is called through <code>dart:ffi</code>."}, {"t": "To expose only the few functions the package needs, behind a small interface it controls", "ok": true, "why": "The header calls it a \"thin C ABI over the llama.cpp C API, exposing only what bitnet_flutter_ai needs\". Less surface means less to get wrong on the Dart side."}, {"t": "Because C code runs faster when it goes through a bridge", "why": "An extra function call doesn't make anything faster. The reason is a smaller, simpler interface."}]},
+ {"q": "In a browser, what runs the model?", "options": [{"t": "An isolate calling C through <code>dart:ffi</code>", "why": "<code>dart:ffi</code> isn't available on the web; a web build that imports it fails to compile."}, {"t": "A server, because browsers can't run models", "why": "The package runs the model inside the browser. No server is involved."}, {"t": "A Web Worker running the C code compiled to WebAssembly", "ok": true, "why": "The web engine talks to it through <code>dart:js_interop</code>. Phase 5 covers this path."}]},
+ {"q": "You're inside the folder <code>hello_dart</code> made by <code>dart create</code>. Which file does <code>dart run</code> start?", "options": [{"t": "<code>lib/hello_dart.dart</code>", "why": "<code>lib/</code> holds library code to import. It has no <code>main()</code> to start."}, {"t": "<code>bin/hello_dart.dart</code>", "ok": true, "why": "With no file name, <code>dart run</code> runs the package's main program: <code>bin/&lt;package name&gt;.dart</code>."}, {"t": "<code>test/hello_dart_test.dart</code>", "why": "Tests run with <code>dart test</code>, not <code>dart run</code>."}]},
+ {"q": "An app wants to use <code>BitNetSession</code>. What should it import?", "options": [{"t": "<code>package:bitnet_flutter_ai/bitnet_flutter_ai.dart</code>", "ok": true, "why": "The main file exports everything that's public, <code>BitNetSession</code> included."}, {"t": "<code>package:bitnet_flutter_ai/src/session/bitnet_session.dart</code>", "why": "It works, but <code>src/</code> is the package's private implementation and can change without warning. The analyzer's <code>implementation_imports</code> lint warns about it."}, {"t": "Nothing. Flutter apps see every package class automatically", "why": "Dart needs an import for every library you use."}]}
 ]}
         </script>
       </div>

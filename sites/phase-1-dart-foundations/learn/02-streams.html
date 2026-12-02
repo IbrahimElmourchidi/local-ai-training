@@ -293,37 +293,12 @@ consumer read 10 tokens</code></pre>
         <noscript><p>The quiz needs JavaScript.</p></noscript>
         <script type="application/json">
 {"questions":[
- {"q":"What happens on the second <code>listen</code>?",
-  "code":"final s = fakeLlm('hi');\ns.listen(print);\ns.listen(print);",
-  "options":[
-   {"t":"Both listeners get every word","why":"That's a broadcast stream. A stream from <code>async*</code> is single-subscription."},
-   {"t":"It throws <code>Bad state: Stream has already been listened to.</code>","ok":true,"why":"A single-subscription stream allows one listener, ever."},
-   {"t":"The second listener gets the words the first one missed","why":"There's no sharing: the second listen fails."}]},
- {"q":"An <code>await for</code> loop is reading a stream, and the stream emits an error. What happens?",
-  "options":[
-   {"t":"The error is skipped and the loop continues","why":"<code>await for</code> doesn't skip errors. (<code>handleError</code> can filter them out before the loop.)"},
-   {"t":"The error is thrown at the loop, and the loop ends","ok":true,"why":"\"When reading a stream using await for, the error is thrown by the loop statement.\" Catch it with <code>try</code>/<code>catch</code> around the loop."},
-   {"t":"The program always crashes","why":"Only if nothing catches it. A <code>try</code> around the loop handles it."}]},
- {"q":"The consumer of an <code>async*</code> stream cancels its subscription. What happens to the producer?",
-  "options":[
-   {"t":"It keeps running until its loop ends","why":"That would waste work. Cancelling stops it."},
-   {"t":"Its next <code>yield</code> acts as <code>return</code>, and <code>finally</code> blocks run","ok":true,"why":"That's how a cancelled <code>async*</code> body stops, as in the walkthrough."},
-   {"t":"It throws a <code>CancelledException</code>","why":"There's no such exception. The body just returns."}]},
- {"q":"You created a <code>StreamController</code> and added all values. The listener's <code>await for</code> never ends. Why?",
-  "options":[
-   {"t":"The controller wasn't closed","ok":true,"why":"<code>close()</code> sends the done event. Without it the listener waits forever."},
-   {"t":"<code>await for</code> doesn't work with controllers","why":"It works with any stream, including <code>controller.stream</code>."},
-   {"t":"The controller should have been <code>sync: true</code>","why":"<code>sync</code> changes when events are delivered, not whether the stream ends."}]},
- {"q":"What does <code>stream.map((e) =&gt; e.text)</code> in the package return?",
-  "options":[
-   {"t":"A future with all the text joined","why":"That would be something like <code>join()</code>. <code>map</code> handles each event as it arrives."},
-   {"t":"A new stream with each event's text","ok":true,"why":"Each data event is converted and passed on straight away."},
-   {"t":"The same stream, changed in place","why":"Streams are never changed in place; <code>map</code> returns a new one."}]},
- {"q":"Several widgets must show the same download progress at once. Which stream fits?",
-  "options":[
-   {"t":"A broadcast stream","ok":true,"why":"It allows any number of listeners. Each one gets the events that arrive after it starts listening."},
-   {"t":"A single-subscription stream","why":"Only one widget could listen; the others would get a <code>Bad state</code> error."},
-   {"t":"An <code>async*</code> function per widget","why":"That would run the producer once per widget: several downloads instead of one."}]}
+ {"q": "What happens on the second <code>listen</code>?", "code": "final s = fakeLlm('hi');\ns.listen(print);\ns.listen(print);", "options": [{"t": "Both listeners get every word", "why": "That's a broadcast stream. A stream from <code>async*</code> is single-subscription."}, {"t": "It throws <code>Bad state: Stream has already been listened to.</code>", "ok": true, "why": "A single-subscription stream allows one listener, ever."}, {"t": "The second listener gets the words the first one missed", "why": "There's no sharing: the second listen fails."}]},
+ {"q": "An <code>await for</code> loop is reading a stream, and the stream emits an error. What happens?", "options": [{"t": "The error is skipped and the loop continues", "why": "<code>await for</code> doesn't skip errors. (<code>handleError</code> can filter them out before the loop.)"}, {"t": "The program always crashes", "why": "Only if nothing catches it. A <code>try</code> around the loop handles it."}, {"t": "The error is thrown at the loop, and the loop ends", "ok": true, "why": "\"When reading a stream using await for, the error is thrown by the loop statement.\" Catch it with <code>try</code>/<code>catch</code> around the loop."}]},
+ {"q": "The consumer of an <code>async*</code> stream cancels its subscription. What happens to the producer?", "options": [{"t": "It keeps running until its loop ends", "why": "That would waste work. Cancelling stops it."}, {"t": "Its next <code>yield</code> acts as <code>return</code>, and <code>finally</code> blocks run", "ok": true, "why": "That's how a cancelled <code>async*</code> body stops, as in the walkthrough."}, {"t": "It throws a <code>CancelledException</code>", "why": "There's no such exception. The body just returns."}]},
+ {"q": "You created a <code>StreamController</code> and added all values. The listener's <code>await for</code> never ends. Why?", "options": [{"t": "The controller wasn't closed", "ok": true, "why": "<code>close()</code> sends the done event. Without it the listener waits forever."}, {"t": "<code>await for</code> doesn't work with controllers", "why": "It works with any stream, including <code>controller.stream</code>."}, {"t": "The controller should have been <code>sync: true</code>", "why": "<code>sync</code> changes when events are delivered, not whether the stream ends."}]},
+ {"q": "What does <code>stream.map((e) =&gt; e.text)</code> in the package return?", "options": [{"t": "A future with all the text joined", "why": "That would be something like <code>join()</code>. <code>map</code> handles each event as it arrives."}, {"t": "A new stream with each event's text", "ok": true, "why": "Each data event is converted and passed on straight away."}, {"t": "The same stream, changed in place", "why": "Streams are never changed in place; <code>map</code> returns a new one."}]},
+ {"q": "Several widgets must show the same download progress at once. Which stream fits?", "options": [{"t": "A broadcast stream", "ok": true, "why": "It allows any number of listeners. Each one gets the events that arrive after it starts listening."}, {"t": "A single-subscription stream", "why": "Only one widget could listen; the others would get a <code>Bad state</code> error."}, {"t": "An <code>async*</code> function per widget", "why": "That would run the producer once per widget: several downloads instead of one."}]}
 ]}
         </script>
       </div>

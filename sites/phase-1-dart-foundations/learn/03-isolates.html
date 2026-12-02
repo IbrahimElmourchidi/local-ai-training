@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isolates · Phase 1</title>
+<meta name="description" content="Heavy work off the UI thread: why CPU work causes jank, Isolate.run for one-off jobs, a long-lived worker with Isolate.spawn and ports, a message protocol, and clean shutdown.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="03-isolates">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Isolates</h1>
+      <p class="subtitle">Heavy work off the UI thread.</p>
+      <p data-module-meta><span>Prerequisites: <a href="01-futures.html">Futures &amp; async/await</a>, <a href="02-streams.html">Streams</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Producing one token means billions of arithmetic operations in C, and a call into C doesn't return until it's done. Checking the SHA-256 hash of a gigabyte file is pure Dart computation that takes seconds. Run either on the isolate that draws your UI and the app freezes. The package runs the model on a long-lived worker <a class="term" href="../glossary.html#term-isolate">isolate</a>, and the hash on a short-lived one. This module teaches both patterns.</p>
+    </section>
+
+    <h2 id="what">What an isolate is</h2>
+    <p>In module 01 you saw that Dart runs one piece of work at a time on an event loop. An <strong>isolate</strong> is one of those: in the Dart docs' words, each isolate "has its own memory and a single thread running an event loop." A program can have several, and they really do run at the same time, on different CPU cores.</p>
+    <p>The catch is in the name: isolates are isolated. They "can't 'see' inside each others' memory." A variable in one isolate doesn't exist in another. They cooperate only by sending <strong>messages</strong>: copies of values passed through ports.</p>
+    <p>Your Flutter app's UI runs on the <strong>main isolate</strong>. To show 60 frames per second, each frame must be built in about 16 ms. Anything that keeps the main isolate busy for longer makes the app stutter.</p>
+
+    <h2 id="proof">Proof: the busy main isolate</h2>
+    <p>This program starts a timer that ticks every 100 ms, then does the same 2.5 seconds of arithmetic twice: first on the main isolate, then with <code>Isolate.run</code>, which runs a function on a new isolate.</p>
+<pre data-lang="dart" data-hl="10,13"><code>import 'dart:async';
+import 'dart:isolate';
+
+int slowSum(int n) { var s = 0; for (var i = 0; i &lt; n; i++) { s = (s + i * i) % 1000000007; } return s; }
+
+Future&lt;void&gt; main() async {
+  final sw = Stopwatch()..start();
+  var ticks = 0;
+  final t = Timer.periodic(const Duration(milliseconds: 100), (_) =&gt; ticks++);
+  final r1 = slowSum(400000000);
+  print('on main isolate: result $r1 after ${sw.elapsedMilliseconds} ms, timer ticked $ticks times');
+  ticks = 0; sw.reset();
+  final r2 = await Isolate.run(() =&gt; slowSum(400000000));
+  print('with Isolate.run: result $r2 after ${sw.elapsedMilliseconds} ms, timer ticked $ticks times');
+  t.cancel();
+}</code></pre>
+<pre data-lang="text"><code>on main isolate: result 671999993 after 2574 ms, timer ticked 0 times
+with Isolate.run: result 671999993 after 2568 ms, timer ticked 27 times</code></pre>
+    <p>Same work, same time. But on the main isolate the timer never got a turn: zero ticks. With <code>Isolate.run</code> the main isolate stayed free and the timer ticked about 27 times. In a Flutter app, those ticks would be frames.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: where do the frames go?<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">The top row shows the 12 frames the screen needs in 200 ms. Simplified: the timings are illustrative, and real frames take less than the full 16 ms.</p>
+      <div data-stepper="isolate-timeline">
+        <ol class="steps">
+          <li data-state='{"frames":"OOO.........","ui":[],"worker":[],"now":48}'>The app is idle. Every 16 ms the UI isolate builds a frame (grey blocks), in plenty of time.</li>
+          <li data-state='{"frames":"OOOLLLLLLLL.","ui":[{"from":50,"to":170,"label":"hash 1 GB file (on UI isolate)"}],"worker":[],"now":170}'>The user taps "Verify". The hash runs on the UI isolate for 120 ms. Frames 4 to 11 can&#39;t be built: the event loop is busy. That&#39;s eight dropped frames, a visible freeze.</li>
+          <li data-state='{"frames":"OOOLLLLLLLLO","ui":[{"from":50,"to":170,"label":"hash 1 GB file (on UI isolate)"}],"worker":[],"now":190}'>Only after the work ends does the next frame appear. <code>async</code>/<code>await</code> wouldn&#39;t help: the hash never <code>await</code>s anything, so it never gives the loop back.</li>
+          <li data-state='{"frames":"OOO.........","ui":[{"from":50,"to":54,"label":"send","kind":"msg"}],"worker":[],"now":55}'>Now the better version. On the tap, the UI isolate only sends a message: &quot;hash this path&quot;. That takes almost no time.</li>
+          <li data-state='{"frames":"OOOOOOOOOOO.","ui":[{"from":50,"to":54,"label":"send","kind":"msg"}],"worker":[{"from":55,"to":175,"label":"hash 1 GB file (worker)"}],"now":175}'>The worker isolate does the same 120 ms of work on another CPU core. Meanwhile the UI isolate keeps building frames: all on time.</li>
+          <li data-state='{"frames":"OOOOOOOOOOOO","ui":[{"from":50,"to":54,"label":"send","kind":"msg"},{"from":176,"to":181,"label":"","kind":"msg"}],"worker":[{"from":55,"to":175,"label":"hash 1 GB file (worker)"}],"now":195}'>The worker sends the result back as a message. On the UI isolate, the future you were <code>await</code>ing completes, and you show &quot;Verified&quot;. No frame was dropped.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="isolate-run">One-off work: <code>Isolate.run</code></h2>
+    <p><code>Isolate.run(f)</code> starts a new isolate, runs <code>f</code> there, sends the result back, and shuts the isolate down. You <code>await</code> it like any future. Use it for one job: hash a file, parse a big JSON document, resize an image.</p>
+    <p>The function you pass is usually a closure, and a closure takes along every variable it uses. Those are <em>copied</em> to the new isolate, and some objects can't be copied. The classic trap is a method call inside the closure: it uses <code>this</code>, so the whole object travels, including fields that can't be sent.</p>
+<pre data-lang="dart" data-hl="7"><code>class Hasher {
+  final ReceivePort port = ReceivePort();
+  final String path = 'model.gguf';
+  int work() =&gt; path.length;
+
+  // Bad: `work()` means `this.work()`, so `this` (with its port) is sent.
+  Future&lt;int&gt; hashBad() =&gt; Isolate.run(() =&gt; work());
+
+  // Good: copy what you need into a local first. Only a String is sent.
+  Future&lt;int&gt; hashGood() { final p = path; return Isolate.run(() =&gt; p.length); }
+}</code></pre>
+    <p><code>hashGood()</code> returns 10. <code>hashBad()</code> fails at once:</p>
+<pre data-lang="text"><code>Invalid argument(s): Illegal argument in isolate message: object is unsendable - Library:'dart:isolate' Class: _ReceivePortImpl…</code></pre>
+
+    <h3 id="sendable">What can be sent</h3>
+    <p>Isolates started with <code>Isolate.run</code> or <code>Isolate.spawn</code> run the same program, so a message "can contain any object", with exceptions listed in the <code>SendPort.send</code> docs: objects holding native resources (such as a <code>Socket</code>), a <code>ReceivePort</code>, a <code>DynamicLibrary</code>, <code>Finalizable</code> objects and a few others. Strings, numbers, lists, maps, records and instances of your own classes are fine. Each message is a copy: changing it on one side doesn't change the other.</p>
+
+    <h2 id="spawn">A long-lived worker: <code>Isolate.spawn</code> and ports</h2>
+    <p>Loading a model takes seconds and over a gigabyte of memory, so the package can't start a new isolate per question. It starts one worker with <code>Isolate.spawn</code> and keeps it. Talking to a long-lived isolate takes ports:</p>
+    <ul>
+      <li>A <a class="term" href="../glossary.html#term-receive-port"><code>ReceivePort</code></a> is an inbox. It's a stream of the messages that arrive.</li>
+      <li>Its <code>sendPort</code> is the address of that inbox. A <code>SendPort</code> <em>can</em> be sent to another isolate, so the other side can reply.</li>
+    </ul>
+    <p>The setup is a <strong>handshake</strong>: the main isolate passes its own <code>SendPort</code> when spawning; the worker creates its inbox and sends back <em>its</em> <code>SendPort</code>. Now both sides can talk:</p>
+<pre data-lang="dart" data-hl="3,10-11"><code>void workerMain(SendPort mainPort) {
+  final inbox = ReceivePort();
+  mainPort.send(inbox.sendPort); // handshake: "here is where to reach me"
+  inbox.listen((msg) {
+    // handle commands …
+  });
+}
+
+Future&lt;void&gt; main() async {
+  final handshake = ReceivePort();
+  await Isolate.spawn(workerMain, handshake.sendPort);
+  final toWorker = await handshake.first as SendPort;
+  toWorker.send('hello');
+}</code></pre>
+
+    <h3 id="protocol">A message protocol</h3>
+    <p>Once there are several kinds of messages, give each kind its own small class, and switch on the type when one arrives. Two rules keep it working:</p>
+    <ul>
+      <li><strong>Request ids.</strong> Each request carries a number, so replies and cancels refer to the right one.</li>
+      <li><strong>A reply port per request.</strong> The request carries a <code>SendPort</code> for its answers, so the tokens of one generation never mix with another's.</li>
+    </ul>
+    <p>The full worker (the exercise solution) uses <code>Generate</code>, <code>Cancel</code>, <code>Token</code> and <code>Done</code> classes; the package uses the same idea with <code>_CmdGenerate</code>, <code>_CmdCancel</code>, <code>_MsgToken</code> and <code>_MsgDone</code>.</p>
+
+    <h3 id="shutdown">Shutting down cleanly</h3>
+    <p>An open <code>ReceivePort</code> keeps an isolate alive. A program that opens one and never closes it never exits. To stop a worker politely, send it a "stop" message and let it close its port; its isolate then ends by itself. <code>isolate.kill()</code> is the emergency brake. To notice a worker that died, pass <code>onExit</code> and <code>onError</code> ports to <code>Isolate.spawn</code>: otherwise a request waiting for a reply would wait forever.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: talk to the inference worker<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">These are the real message names from <code>engine_native.dart</code>. Spawn the worker, start a generation, start a second one while the first runs, cancel, crash it. Simplified: no real model, fixed timings.</p>
+      <div data-widget="message-protocol"></div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: <code>Isolate.run</code> vs <code>Isolate.spawn</code> vs <code>compute</code></h2>
+      <table>
+        <thead><tr><th></th><th><code>Isolate.run</code></th><th><code>Isolate.spawn</code></th><th><code>compute</code> (Flutter)</th></tr></thead>
+        <tbody>
+          <tr><td>Lives for</td><td>One function call</td><td>As long as you keep it</td><td>One function call</td></tr>
+          <tr><td>Talk to it</td><td>Argument in, result out</td><td>Messages both ways through ports</td><td>Argument in, result out</td></tr>
+          <tr><td>Setup</td><td>None</td><td>Handshake, protocol, shutdown</td><td>None</td></tr>
+          <tr><td>On the web</td><td>Not supported</td><td>Not supported</td><td>Runs on the same event loop (no real parallelism)</td></tr>
+          <tr><td>In the package</td><td>SHA-256 of the model file</td><td>The inference worker</td><td>Not used</td></tr>
+        </tbody>
+      </table>
+      <p>On the web, "the Dart web platform … does not support isolates." The package uses a JavaScript Web Worker there instead (Phase 5).</p>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The hash check uses <code>Isolate.run</code>, and its comment explains the closure rule from this module:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="4-5"><code>  static Future&lt;(bool, String)&gt; _verifySha256(File file, String expectedHex) async {
+    // Bind the path to a local so the isolate closure captures only a String —
+    // a File instance is not guaranteed to be sendable.
+    final path = file.path;
+    final actual = await Isolate.run(() =&gt; _hashFile(path));
+    if (actual == expectedHex) return (true, actual);
+    await _deleteIfExists(file);
+    return (false, actual);
+  }</code></pre>
+      <p>The inference worker is started with <code>Isolate.spawn</code>, with ports to notice if it dies:</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart"><code>      isolate = await Isolate.spawn(
+        _workerEntry,
+        (handshake.sendPort, _backendFactory),
+        onExit: exitPort.sendPort,
+        onError: errorPort.sendPort,
+        debugName: 'bitnet-inference',
+      );</code></pre>
+      <p>Inside the worker, every message is one small class, handled by a <code>switch</code> on its type (shortened):</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart"><code>  _InferenceWorker(SendPort mainPort, this._factory) {
+    mainPort.send(_MsgReady(_port.sendPort));
+    _port.listen(_onMessage);
+  }
+
+  void _onMessage(Object? raw) {
+    switch (raw) {
+      case _CmdInit():
+        _init(raw);
+      case _CmdGenerate():
+        _queue = _queue.then((_) =&gt; _generate(raw));
+      case _CmdCount():
+        _count(raw);
+      case _CmdCancel():
+        _cancelled.add(raw.requestId);
+      // …
+    }
+  }</code></pre>
+      <p>And the token loop shows why module 01 matters even inside a worker:</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart" data-hl="4-5"><code>      while (o.maxNewTokens == 0 || count &lt; o.maxNewTokens) {
+        // Let queued _CmdCancel / _CmdDispose messages be delivered: the FFI
+        // call below blocks this isolate's event loop for its duration.
+        await Future&lt;void&gt;.delayed(Duration.zero);
+        if (_disposed || _cancelled.contains(cmd.requestId)) break;
+
+        final tok = backend.nextToken();
+        if (tok == null) break; // end of turn, context full, or abort flag</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>_MsgReady(_port.sendPort)</code> is the handshake: the worker's first message is its own address.</li>
+        <li>The argument to <code>Isolate.spawn</code> is a record, <code>(SendPort, factory)</code>, because the entry function takes one argument (records are in module 04).</li>
+        <li>The worker has its own event loop. <code>nextToken()</code> blocks it, so between tokens it <code>await</code>s a zero delay. That lets a waiting <code>_CmdCancel</code> message be handled before the next token.</li>
+        <li>The C context belongs to this one isolate. The C header says its functions must be called "from a single thread (the Dart inference isolate owns the context exclusively)".</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Calling a method inside the <code>Isolate.run</code> closure. You get <code>Illegal argument in isolate message: object is unsendable</code>.<span class="fix">Copy the values you need into local variables first, and call a top-level or static function.</span></li>
+        <li>Expecting a change in one isolate to show in another. The worker updates a list; the main isolate still sees the old one.<span class="fix">Messages are copies. Send the new value back.</span></li>
+        <li>Forgetting to close a <code>ReceivePort</code>. A console program never exits; a test never finishes.<span class="fix">Close every port when you're done with it.</span></li>
+        <li>Not listening to <code>onExit</code>/<code>onError</code>. When the worker crashes, the caller waits forever for a reply that never comes.<span class="fix">Watch those ports and fail every pending request, as <code>_onWorkerDied</code> does in the package.</span></li>
+        <li>Using <code>async</code> instead of an isolate for heavy work. The UI still freezes.<span class="fix"><code>async</code> helps while waiting; isolates help while computing.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Move <code>fakeLlm</code> from module 02 into a worker isolate. The main isolate calls <code>generate(prompt)</code> and gets a <code>Stream&lt;String&gt;</code> of tokens sent back from the worker. When the consumer stops listening, the worker must stop producing.</p>
+      <details class="reveal"><summary>Hint 1</summary><p>Messages: <code>Generate(id, prompt, replyPort)</code> and <code>Cancel(id)</code> to the worker; <code>Token(text)</code> and <code>Done(count)</code> back.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>In <code>generate</code>, create a <code>ReceivePort</code> for the replies and a <code>StreamController</code> for the caller. In the controller's <code>onCancel</code>, send <code>Cancel(id)</code> and close the reply port.</p></details>
+      <details class="reveal"><summary>Hint 3</summary><p>The worker must <code>await</code> between tokens, or the <code>Cancel</code> message can't get in (see the package's token loop).</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/fake_llm_worker.dart"><code>import 'dart:async';
+import 'dart:isolate';
+
+// Messages main -&gt; worker
+final class Generate {
+  final int id;
+  final String prompt;
+  final SendPort reply;
+  Generate(this.id, this.prompt, this.reply);
+}
+
+final class Cancel {
+  final int id;
+  Cancel(this.id);
+}
+
+// Messages worker -&gt; main
+final class Token {
+  final String text;
+  Token(this.text);
+}
+
+final class Done {
+  final int produced;
+  Done(this.produced);
+}
+
+// Runs inside the worker isolate.
+void workerMain(SendPort mainPort) {
+  final inbox = ReceivePort();
+  mainPort.send(inbox.sendPort); // handshake: "here is where to reach me"
+  final cancelled = &lt;int&gt;{};
+  inbox.listen((msg) async {
+    switch (msg) {
+      case Generate():
+        var n = 0;
+        for (final w in msg.prompt.split(' ')) {
+          await Future.delayed(const Duration(milliseconds: 50)); // lets Cancel in
+          if (cancelled.contains(msg.id)) break;
+          msg.reply.send(Token(w));
+          n++;
+        }
+        msg.reply.send(Done(n));
+      case Cancel():
+        cancelled.add(msg.id);
+      case 'stop':
+        inbox.close();
+    }
+  });
+}
+
+class FakeLlmWorker {
+  late final Isolate _isolate;
+  late final SendPort _toWorker;
+  var _nextId = 0;
+
+  static Future&lt;FakeLlmWorker&gt; start() async {
+    final w = FakeLlmWorker();
+    final handshake = ReceivePort();
+    w._isolate = await Isolate.spawn(workerMain, handshake.sendPort);
+    w._toWorker = await handshake.first as SendPort;
+    return w;
+  }
+
+  Stream&lt;String&gt; generate(String prompt) {
+    final id = _nextId++;
+    final replies = ReceivePort();
+    final out = StreamController&lt;String&gt;(
+      onCancel: () {
+        _toWorker.send(Cancel(id));
+        replies.close();
+      },
+    );
+    replies.listen((msg) {
+      switch (msg) {
+        case Token():
+          out.add(msg.text);
+        case Done():
+          print('  [worker produced ${msg.produced} tokens]');
+          replies.close();
+          out.close();
+      }
+    });
+    _toWorker.send(Generate(id, prompt, replies.sendPort));
+    return out.stream;
+  }
+
+  /// Polite shutdown: the worker closes its port and the isolate ends.
+  void stop() =&gt; _toWorker.send('stop');
+
+  /// Last resort if the worker hangs.
+  void kill() =&gt; _isolate.kill();
+}
+
+Future&lt;void&gt; main() async {
+  final llm = await FakeLlmWorker.start();
+  await for (final t in llm.generate('one two three')) {
+    print('got $t');
+  }
+  var count = 0;
+  await for (final t in llm.generate('a b c d e f g h i j')) {
+    print('got $t');
+    if (++count == 3) break; // cancel
+  }
+  await Future.delayed(const Duration(milliseconds: 200));
+  print('main: worker was told to cancel');
+  llm.stop();
+}</code></pre>
+<pre data-lang="text"><code>got one
+got two
+got three
+  [worker produced 3 tokens]
+got a
+got b
+got c
+main: worker was told to cancel</code></pre>
+        <p>The program then exits by itself: the worker closed its port, and the main isolate has no open ports left.</p>
+        <p class="muted">Tested with Dart 3.14.0 on Linux; <code>dart analyze</code> reports no issues.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q": "Why does this fail?", "code": "class Downloader {\n  final ReceivePort progress = ReceivePort();\n  String path = 'model.gguf';\n  Future<String> hash() => Isolate.run(() => computeHash(path));\n}", "options": [{"t": "Strings can't be sent to isolates", "why": "Strings can be sent. The problem is the object the closure drags along."}, {"t": "<code>path</code> is a field, so the closure captures <code>this</code>, including the unsendable <code>ReceivePort</code>", "ok": true, "why": "Reading a field inside the closure means <code>this.path</code>. Copy it to a local first: <code>final p = path;</code>"}, {"t": "<code>Isolate.run</code> needs a top-level function, never a closure", "why": "Closures are fine as long as everything they capture can be sent."}]},
+ {"q": "A generation is running when the worker isolate crashes. Without an <code>onExit</code> port, what does the app see?", "options": [{"t": "An exception in the stream at once", "why": "Nobody tells the main isolate that the worker died, so no error can be delivered."}, {"t": "The stream simply never sends anything again", "ok": true, "why": "The reply port waits forever. That's why the package watches <code>onExit</code>/<code>onError</code> and fails the active request with a <code>BitNetIsolateException</code>."}, {"t": "Dart restarts the worker automatically", "why": "Dart never restarts isolates for you."}]},
+ {"q": "Why does the package keep the native model context on one isolate, instead of calling C from whichever isolate is convenient?", "options": [{"t": "The C functions are not safe to call from several threads at once on the same context", "ok": true, "why": "The bridge header says to call them \"from a single thread (the Dart inference isolate owns the context exclusively)\"."}, {"t": "<code>dart:ffi</code> only works on the main isolate", "why": "<code>dart:ffi</code> works on any isolate; the package calls it from the worker."}, {"t": "Isolates can't share memory, so C memory is copied for each one", "why": "C memory isn't copied between isolates. The reason is thread safety of the C library."}]},
+ {"q": "You need to parse one large JSON file once, without freezing the UI. What fits best?", "options": [{"t": "<code>Isolate.spawn</code> with a message protocol", "why": "That works, but it's a lot of setup for a single call. Keep it for long-lived workers."}, {"t": "An <code>async</code> function", "why": "Parsing is computation, not waiting. It would still run on the UI isolate."}, {"t": "<code>Isolate.run</code>", "ok": true, "why": "One job, one result: no ports or protocol needed."}]},
+ {"q": "Why does the worker's token loop run <code>await Future.delayed(Duration.zero)</code> before every token?", "options": [{"t": "To slow generation down so the UI can keep up", "why": "A zero delay barely costs anything. Its purpose is different."}, {"t": "So the worker's event loop can deliver waiting messages, such as a cancel, between tokens", "ok": true, "why": "<code>nextToken()</code> blocks the worker's event loop. Awaiting gives the loop a turn, so a queued <code>_CmdCancel</code> is handled before the next token."}, {"t": "Because FFI calls must be inside an <code>async</code> function", "why": "FFI calls are ordinary synchronous calls."}]},
+ {"q": "A console program spawns a worker, gets its answer, and prints it, but then never exits. The most likely cause?", "options": [{"t": "Isolates always run until <code>kill()</code>", "why": "An isolate ends by itself when it has nothing left to do, including no open ports."}, {"t": "<code>print</code> doesn't flush in isolates", "why": "The output did appear; the problem is the open port."}, {"t": "A <code>ReceivePort</code> is still open", "ok": true, "why": "An open port keeps its isolate alive. Close the ports (or ask the worker to close its own)."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>An isolate has its own memory and event loop; isolates share nothing and talk through messages, which are copies.</li>
+        <li>Heavy computation on the main isolate drops frames. Move it to another isolate.</li>
+        <li><code>Isolate.run</code> for one job; copy fields into locals so the closure doesn't capture <code>this</code>.</li>
+        <li><code>Isolate.spawn</code> + a <code>SendPort</code> handshake for a long-lived worker; use message classes, request ids and a reply port per request.</li>
+        <li>Close ports, stop workers politely, and watch <code>onExit</code>/<code>onError</code> so nobody waits forever.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/isolate-timeline.js"></script>
+<script src="../assets/widgets/message-protocol.js"></script>
+</body>
+</html>

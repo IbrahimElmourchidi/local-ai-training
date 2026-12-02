@@ -17,7 +17,7 @@ window.SITE = {
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
     { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45 },
     { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60 },
-    { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75, soon: true },
+    { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75 },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45, soon: true },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50, soon: true },
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40, soon: true },
@@ -45,7 +45,10 @@ window.SITE = {
     { id: "subscription", term: "StreamSubscription", def: "The handle returned by Stream.listen. Use it to pause, resume or cancel your listening." },
     { id: "stream-controller", term: "StreamController", def: "An object that makes a stream you feed by hand: add data or errors, then close() it. Its onListen and onCancel callbacks tell you when to start and stop work." },
     { id: "broadcast-stream", term: "Broadcast stream", def: "A stream that allows any number of listeners. Each listener only gets events added after it started listening." },
-    { id: "backpressure", term: "Backpressure", def: "Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield." }
+    { id: "backpressure", term: "Backpressure", def: "Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield." },
+    { id: "receive-port", term: "ReceivePort / SendPort", def: "A ReceivePort is an isolate's inbox: a stream of incoming messages. Its sendPort is the address other isolates use to send to it." },
+    { id: "main-isolate", term: "Main isolate", def: "The isolate your program starts on. In a Flutter app it runs the UI, so long work there drops frames." },
+    { id: "handshake", term: "Handshake (isolates)", def: "The start-up exchange in which a new worker isolate sends its own SendPort back, so both sides can send messages to each other." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -66,6 +69,13 @@ window.SITE = {
     { title: "M02 · Cancel a stream", url: "learn/02-streams.html#walkthrough", text: "cancel break subscription finally producer stops" },
     { title: "M02 · StreamController", url: "learn/02-streams.html#controller", text: "StreamController onListen onCancel close sync" },
     { title: "M02 · Single-subscription vs broadcast", url: "learn/02-streams.html#single-broadcast", text: "already been listened to broadcast asBroadcastStream" },
-    { title: "M02 · Errors, pause, map, where, take", url: "learn/02-streams.html#errors-cancel", text: "error pause resume backpressure map where take transform" }
+    { title: "M02 · Errors, pause, map, where, take", url: "learn/02-streams.html#errors-cancel", text: "error pause resume backpressure map where take transform" },
+    { title: "M03 · What an isolate is", url: "learn/03-isolates.html#what", text: "isolate own memory event loop thread messages" },
+    { title: "M03 · Isolate.run", url: "learn/03-isolates.html#isolate-run", text: "Isolate.run closure capture this unsendable illegal argument" },
+    { title: "M03 · What can be sent between isolates", url: "learn/03-isolates.html#sendable", text: "SendPort.send copy sendable objects ReceivePort Socket" },
+    { title: "M03 · Isolate.spawn and ports", url: "learn/03-isolates.html#spawn", text: "Isolate.spawn ReceivePort SendPort handshake worker" },
+    { title: "M03 · Message protocol and request ids", url: "learn/03-isolates.html#protocol", text: "message classes request id reply port cancel" },
+    { title: "M03 · Shutting down a worker", url: "learn/03-isolates.html#shutdown", text: "close port kill onExit onError" },
+    { title: "M03 · Isolate.run vs spawn vs compute", url: "learn/03-isolates.html#compare", text: "compute web isolates not supported" }
   ]
 };

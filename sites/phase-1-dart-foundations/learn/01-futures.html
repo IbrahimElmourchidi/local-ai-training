@@ -301,38 +301,12 @@ giving up</code></pre>
         <noscript><p>The quiz needs JavaScript.</p></noscript>
         <script type="application/json">
 {"questions":[
- {"q":"What does this print?",
-  "code":"void main() {\n  Future(() => print('event'));\n  scheduleMicrotask(() => print('micro'));\n  print('sync');\n}",
-  "options":[
-   {"t":"sync, micro, event","ok":true,"why":"Synchronous code finishes first. Then the loop empties the microtask queue before it takes the next event."},
-   {"t":"event, micro, sync","why":"Nothing scheduled can run while <code>main</code> is still running, so <code>sync</code> comes first."},
-   {"t":"sync, event, micro","why":"Microtasks always run before the next event, even if the event was scheduled earlier."}]},
- {"q":"Why doesn't the <code>catch</code> run here?",
-  "code":"try {\n  saveFile(); // an async function that throws\n} catch (e) {\n  print('caught');\n}",
-  "options":[
-   {"t":"<code>catch</code> can't catch errors from async functions","why":"It can, if you <code>await</code> the call: the error is then thrown at the <code>await</code>."},
-   {"t":"Without <code>await</code>, the error arrives later, after the <code>try</code> block has finished","ok":true,"why":"<code>saveFile()</code> returns a future at once. The error completes that future later, and nobody handles it."},
-   {"t":"Only <code>on Exception catch</code> works with futures","why":"The form of <code>catch</code> isn't the problem. The missing <code>await</code> is."}]},
- {"q":"A button handler is marked <code>async</code> and runs a loop that takes 2 seconds of pure computation. What does the user see?",
-  "options":[
-   {"t":"Nothing unusual: <code>async</code> runs it in the background","why":"<code>async</code> doesn't create a thread. The loop runs on the same thread as the UI."},
-   {"t":"The app freezes for about 2 seconds","ok":true,"why":"No frames can be drawn while the loop runs. Only an isolate (module 03) moves computation off the UI thread."},
-   {"t":"The loop is paused at each frame","why":"Dart doesn't interrupt running code. A loop with no <code>await</code> runs to the end."}]},
- {"q":"Three independent downloads take 1, 2 and 3 seconds. How long does <code>await Future.wait([a(), b(), c()])</code> take?",
-  "options":[
-   {"t":"About 6 seconds","why":"That's awaiting them one after another. Here all three are already running together."},
-   {"t":"About 3 seconds","ok":true,"why":"They overlap, so the total is the slowest one."},
-   {"t":"About 1 second","why":"<code>Future.wait</code> waits for all of them, not the first."}]},
- {"q":"What does <code>.timeout(const Duration(seconds: 5))</code> do to a download that would take 60 seconds?",
-  "options":[
-   {"t":"Cancels the download after 5 seconds","why":"It doesn't touch the operation. You just stop waiting for it."},
-   {"t":"Makes the awaited future fail with a <code>TimeoutException</code> after 5 seconds","ok":true,"why":"Without <code>onTimeout</code>, the returned future completes with a <code>TimeoutException</code>. The download itself keeps going unless you stop it."},
-   {"t":"Retries the download every 5 seconds","why":"<code>timeout</code> never retries. Write a loop for that, as in the exercise."}]},
- {"q":"In <code>ModelCache.ensureModel</code>, a second caller asks for the same file while it's downloading. What happens?",
-  "options":[
-   {"t":"A second download starts","why":"That's what the <code>_inFlight</code> map prevents: two downloads would both append to the same <code>.part</code> file."},
-   {"t":"The second call throws an error","why":"It succeeds: it gets the first call's future."},
-   {"t":"It receives the same future as the first call","ok":true,"why":"<code>_inFlight[key] ??= …</code> returns the stored future, so both callers await one download."}]}
+ {"q": "What does this print?", "code": "void main() {\n  Future(() => print('event'));\n  scheduleMicrotask(() => print('micro'));\n  print('sync');\n}", "options": [{"t": "sync, micro, event", "ok": true, "why": "Synchronous code finishes first. Then the loop empties the microtask queue before it takes the next event."}, {"t": "event, micro, sync", "why": "Nothing scheduled can run while <code>main</code> is still running, so <code>sync</code> comes first."}, {"t": "sync, event, micro", "why": "Microtasks always run before the next event, even if the event was scheduled earlier."}]},
+ {"q": "Why doesn't the <code>catch</code> run here?", "code": "try {\n  saveFile(); // an async function that throws\n} catch (e) {\n  print('caught');\n}", "options": [{"t": "<code>catch</code> can't catch errors from async functions", "why": "It can, if you <code>await</code> the call: the error is then thrown at the <code>await</code>."}, {"t": "Only <code>on Exception catch</code> works with futures", "why": "The form of <code>catch</code> isn't the problem. The missing <code>await</code> is."}, {"t": "Without <code>await</code>, the error arrives later, after the <code>try</code> block has finished", "ok": true, "why": "<code>saveFile()</code> returns a future at once. The error completes that future later, and nobody handles it."}]},
+ {"q": "A button handler is marked <code>async</code> and runs a loop that takes 2 seconds of pure computation. What does the user see?", "options": [{"t": "Nothing unusual: <code>async</code> runs it in the background", "why": "<code>async</code> doesn't create a thread. The loop runs on the same thread as the UI."}, {"t": "The app freezes for about 2 seconds", "ok": true, "why": "No frames can be drawn while the loop runs. Only an isolate (module 03) moves computation off the UI thread."}, {"t": "The loop is paused at each frame", "why": "Dart doesn't interrupt running code. A loop with no <code>await</code> runs to the end."}]},
+ {"q": "Three independent downloads take 1, 2 and 3 seconds. How long does <code>await Future.wait([a(), b(), c()])</code> take?", "options": [{"t": "About 3 seconds", "ok": true, "why": "They overlap, so the total is the slowest one."}, {"t": "About 6 seconds", "why": "That's awaiting them one after another. Here all three are already running together."}, {"t": "About 1 second", "why": "<code>Future.wait</code> waits for all of them, not the first."}]},
+ {"q": "What does <code>.timeout(const Duration(seconds: 5))</code> do to a download that would take 60 seconds?", "options": [{"t": "Cancels the download after 5 seconds", "why": "It doesn't touch the operation. You just stop waiting for it."}, {"t": "Makes the awaited future fail with a <code>TimeoutException</code> after 5 seconds", "ok": true, "why": "Without <code>onTimeout</code>, the returned future completes with a <code>TimeoutException</code>. The download itself keeps going unless you stop it."}, {"t": "Retries the download every 5 seconds", "why": "<code>timeout</code> never retries. Write a loop for that, as in the exercise."}]},
+ {"q": "In <code>ModelCache.ensureModel</code>, a second caller asks for the same file while it's downloading. What happens?", "options": [{"t": "A second download starts", "why": "That's what the <code>_inFlight</code> map prevents: two downloads would both append to the same <code>.part</code> file."}, {"t": "The second call throws an error", "why": "It succeeds: it gets the first call's future."}, {"t": "It receives the same future as the first call", "ok": true, "why": "<code>_inFlight[key] ??= …</code> returns the stored future, so both callers await one download."}]}
 ]}
         </script>
       </div>
