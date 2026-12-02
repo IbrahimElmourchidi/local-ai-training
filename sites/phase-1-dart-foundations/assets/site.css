@@ -167,3 +167,16 @@ button.us-gap:hover::after, button.us-gap:focus-visible::after { content: ""; po
 .pp-out pre { margin: .4rem 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 640px) { .pp-list li { grid-template-columns: 1fr; } }
+
+/* exception-picker (M07) */
+.ep-head { display: flex; justify-content: space-between; font-size: .85rem; }
+.ep-scenario { font-size: 1.05rem; margin: .5rem 0 .8rem; }
+.ep-options { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
+.ep-opt { font-family: var(--mono); }
+.ep-opt:disabled { opacity: 1; cursor: default; }
+.ep-opt.ep-right { border-color: var(--ok); background: var(--ok-soft); }
+.ep-opt.ep-wrong { border-color: var(--bad); text-decoration: line-through; }
+.ep-out p { margin: .3rem 0; font-family: var(--font); }
+.ep-yes { color: var(--ok); }
+.ep-no { color: var(--bad); }
+.ep-nav { margin-top: .6rem; }

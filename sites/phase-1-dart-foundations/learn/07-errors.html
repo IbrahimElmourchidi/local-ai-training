@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Errors and exceptions as part of your API · Phase 1</title>
+<meta name="description" content="Exception vs Error, catching precisely, rethrow and finally, stack traces, errors in futures and streams, and a sealed exception hierarchy like the package's.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="07-errors">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Errors and exceptions as part of your API</h1>
+      <p class="subtitle">What your package throws is as much a part of its API as what it returns.</p>
+      <p data-module-meta><span>Prerequisites: <a href="01-futures.html">Futures</a>, <a href="04-modern-types.html">Modern Dart types</a> (sealed classes)</span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Loading an on-device model can fail in many ways: the download breaks, the file is corrupt, the phone has too little memory, the native library is missing. An app developer using your package has to show the right message for each one ("check your connection" vs "this phone is not supported"). They can only do that if your package throws <strong>specific, documented</strong> types. The package has a whole family of them, and this module shows how to design and handle one.</p>
+    </section>
+
+    <h2 id="exception-vs-error">Exception or Error?</h2>
+    <p>Dart has two base types for things you throw, and they mean different things:</p>
+    <table>
+      <thead><tr><th></th><th><code>Exception</code></th><th><code>Error</code></th></tr></thead>
+      <tbody>
+        <tr><td>Means</td><td>Something went wrong that the program should expect and handle</td><td>A bug: "a program failure that the programmer should have avoided"</td></tr>
+        <tr><td>Examples</td><td>No network, corrupt download, model not loaded yet, <code>FormatException</code> for bad input</td><td><code>RangeError</code> (index out of range), <code>TypeError</code>, <code>StateError</code>, <code>ArgumentError</code></td></tr>
+        <tr><td>Should you catch it?</td><td>Yes: "It is intended to be caught, and it should contain useful data fields."</td><td>No: fix the code instead</td></tr>
+      </tbody>
+    </table>
+    <p>The quotes are from the Dart API docs. Effective Dart turns this into rules: "DO throw objects that implement Error only for programmatic errors" and "DON'T explicitly catch Error or types that implement it". So a package's failures that users must handle are <code>Exception</code>s, like <code>BitNetException implements Exception</code>.</p>
+
+    <h2 id="toolkit">The tools</h2>
+<pre data-lang="dart"><code>try {
+  await engine.load(model);
+} on BitNetDownloadException catch (e) {     // only this type
+  showRetry(e.httpStatusCode);
+} on BitNetException catch (e, st) {         // any other package exception, with its stack trace
+  log(e, st);
+  rethrow;                                   // pass it on unchanged
+} finally {
+  hideSpinner();                             // always runs: success, catch, or rethrow
+}</code></pre>
+    <ul>
+      <li><code>on Type</code> catches only that type (and its subtypes). Without <code>on</code>, a <code>catch</code> catches <em>everything</em>, bugs included.</li>
+      <li><code>catch (e, st)</code>: the second name is the <strong>stack trace</strong>, the list of calls that led to the throw.</li>
+      <li><code>rethrow</code> sends the same exception on with its original stack trace. <code>throw e;</code> would start a new trace at that line.</li>
+      <li><code>finally</code> runs whether or not something was thrown. Use it to release things (close a client, free memory).</li>
+    </ul>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: one download, five versions</h2>
+      <p class="lead">A tiny downloader with a hidden bug. Each step changes the error handling. All outputs are real (<code>dart run</code>, Dart 3.14.0); long file paths are shortened to <code>…</code>.</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{"file": "bin/main.dart", "code": "final class DownloadFailed implements Exception {\n  final int status;\n  DownloadFailed(this.status);\n  @override\n  String toString() =&gt; &#39;DownloadFailed: HTTP $status&#39;;\n}\n\nFuture&lt;void&gt; download(String url) async {\n  final file = url.split(&#39;/&#39;)[4]; // bug: the URL has only 4 parts\n  print(&#39;downloading $file&#39;);\n  throw DownloadFailed(503);\n}\n\nFuture&lt;void&gt; main() async {\n  try {\n    await download(&#39;https://example.com/model.gguf&#39;);\n  } catch (e) {\n    print(&#39;Network problem, please retry.&#39;);\n  }\n}", "hl": "9,17", "label": "dart run", "out": "Network problem, please retry.", "kind": "run"}'>Version 1 catches everything with a bare <code>catch (e)</code>. The output looks like a network problem, but notice that <code>downloading …</code> was never printed: the real cause is a bug on line 9, and the catch-all hid it.</li>
+          <li data-state='{"file": "bin/main.dart", "code": "final class DownloadFailed implements Exception {\n  final int status;\n  DownloadFailed(this.status);\n  @override\n  String toString() =&gt; &#39;DownloadFailed: HTTP $status&#39;;\n}\n\nFuture&lt;void&gt; download(String url) async {\n  final file = url.split(&#39;/&#39;)[4]; // bug: the URL has only 4 parts\n  print(&#39;downloading $file&#39;);\n  throw DownloadFailed(503);\n}\n\nFuture&lt;void&gt; main() async {\n  try {\n    await download(&#39;https://example.com/model.gguf&#39;);\n  } on DownloadFailed catch (e) {\n    print(&#39;Network problem ($e), please retry.&#39;);\n  }\n}", "hl": "9,17", "label": "dart run", "out": "Unhandled exception:\nRangeError (length): Invalid value: Not in inclusive range 0..3: 4\n#0      List.[] (dart:core-patch/growable_array.dart)\n#1      download (file:///…/bin/main.dart:9:30)\n#2      main (file:///…/bin/main.dart:16:11)", "kind": "error"}'>Version 2 catches only <code>DownloadFailed</code>. Now the bug is not caught: the program stops with a <code>RangeError</code> and a stack trace that points straight at line 9. Painful, but honest. That is why <code>Error</code>s should not be caught.</li>
+          <li data-state='{"file": "bin/main.dart", "code": "final class DownloadFailed implements Exception {\n  final int status;\n  DownloadFailed(this.status);\n  @override\n  String toString() =&gt; &#39;DownloadFailed: HTTP $status&#39;;\n}\n\nFuture&lt;void&gt; download(String url) async {\n  final file = url.split(&#39;/&#39;).last;\n  print(&#39;downloading $file&#39;);\n  throw DownloadFailed(503);\n}\nFuture&lt;void&gt; main() async {\n  try {\n    await download(&#39;https://example.com/model.gguf&#39;);\n  } on DownloadFailed catch (e) {\n    print(&#39;Network problem ($e), please retry.&#39;);\n  }\n}", "hl": "9,16", "label": "dart run", "out": "downloading model.gguf\nNetwork problem (DownloadFailed: HTTP 503), please retry.", "kind": "run"}'>Fix the bug (take the <em>last</em> part of the URL). Now the only failure left is the expected one, and the handler reports it with its data.</li>
+          <li data-state='{"file": "bin/main.dart", "code": "final class DownloadFailed implements Exception {\n  final int status;\n  DownloadFailed(this.status);\n  @override\n  String toString() =&gt; &#39;DownloadFailed: HTTP $status&#39;;\n}\n\nFuture&lt;void&gt; download(String url) async {\n  final file = url.split(&#39;/&#39;).last;\n  print(&#39;downloading $file&#39;);\n  throw DownloadFailed(503);\n}\nFuture&lt;void&gt; fetchModel() async {\n  try {\n    await download(&#39;https://example.com/model.gguf&#39;);\n  } on DownloadFailed catch (e) {\n    print(&#39;log: $e&#39;);\n    rethrow;\n  } finally {\n    print(&#39;closing the HTTP client&#39;);\n  }\n}\n\nFuture&lt;void&gt; main() async {\n  try {\n    await fetchModel();\n  } on DownloadFailed catch (e) {\n    print(&#39;UI: download failed (HTTP ${e.status}), tap to retry&#39;);\n  }\n}", "hl": "18,19,20", "label": "dart run", "out": "downloading model.gguf\nlog: DownloadFailed: HTTP 503\nclosing the HTTP client\nUI: download failed (HTTP 503), tap to retry", "kind": "run"}'>A library function logs the failure, cleans up in <code>finally</code>, and passes the same exception on with <code>rethrow</code>. Watch the order: log, cleanup, then the caller&#39;s handler shows the UI message.</li>
+          <li data-state='{"file": "bin/main.dart", "code": "final class DownloadFailed implements Exception {\n  final int status;\n  DownloadFailed(this.status);\n  @override\n  String toString() =&gt; &#39;DownloadFailed: HTTP $status&#39;;\n}\n\nFuture&lt;void&gt; download(String url) async {\n  final file = url.split(&#39;/&#39;).last;\n  print(&#39;downloading $file&#39;);\n  throw DownloadFailed(503);\n}\nFuture&lt;void&gt; main() async {\n  try {\n    download(&#39;https://example.com/model.gguf&#39;); // no await\n  } on DownloadFailed catch (e) {\n    print(&#39;Network problem ($e), please retry.&#39;);\n  }\n  print(&#39;main is done&#39;);\n}", "hl": "15", "label": "dart run", "out": "downloading model.gguf\nmain is done\nUnhandled exception:\nDownloadFailed: HTTP 503\n#0      download (file:///…/bin/main.dart:11:3)\n#1      main (file:///…/bin/main.dart:15:5)", "kind": "error"}'>The same call <strong>without <code>await</code></strong>. The <code>try</code> ends immediately, <code>main is done</code> prints, and only then does the future fail, with nobody listening: an unhandled exception. <code>dart analyze</code> reported no issues for this file.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="async-errors">Errors in futures and streams</h2>
+    <p>An <code>async</code> function never throws at the caller directly: the error is stored in its <code>Future</code>. It reaches your <code>try</code> only if you <code>await</code> that future inside the <code>try</code> (step 5 above). Streams deliver errors as events (module 02):</p>
+<pre data-lang="dart"><code>// 1. await for: an error event is thrown at the loop, so try/catch works
+try {
+  await for (final token in engine.generate(prompt)) {
+    print(token);
+  }
+} on BitNetException catch (e) {
+  print('failed: $e');
+}
+
+// 2. listen: errors go to onError, together with the stack trace
+engine.generate(prompt).listen(
+  print,
+  onError: (Object e, StackTrace st) =&gt; log(e, st),
+);</code></pre>
+    <p>When your code forwards an error to its own stream, pass the stack trace along: <code>controller.addError(e, st)</code>. If you have to rethrow an error in a different place than where you caught it, <code>Error.throwWithStackTrace(e, st)</code> throws it with the original trace.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: which exception?</h2>
+      <p class="lead">Each scenario is a real failure the package handles. Pick the class it throws. The answers come from the package's own doc comments and <code>throw</code> statements. The buttons leave out the <code>BitNet</code> prefix and the <code>Exception</code> suffix of each class name.</p>
+      <div data-widget="exception-picker">
+        <script type="application/json">
+{"classes":["BitNetUnsupportedDeviceException","BitNetUnsupportedPlatformException","BitNetLibraryLoadException","BitNetInitException","BitNetInferenceException","BitNetHashMismatchException","BitNetDownloadException","BitNetNotLoadedException","BitNetIsolateException","BitNetPromptTooLongException","BitNetExtractionException"],
+ "scenarios":[
+  {"s":"The model download server answers with HTTP 503 (service unavailable).","answer":"BitNetDownloadException","why":"<code>model_cache.dart</code> throws it with the message <code>Unexpected HTTP status: 503</code> and sets <code>httpStatusCode</code>.","app":"Offer a retry. A partial download is kept as a <code>.part</code> file and resumed."},
+  {"s":"The download finishes, but the file's SHA-256 hash is not the expected one.","answer":"BitNetHashMismatchException","why":"Its doc comment: \"The corrupt file is deleted before this exception is thrown.\" It carries <code>expectedHash</code> and <code>actualHash</code>.","app":"Retry: the file \"will be re-downloaded on the next call\". If it keeps happening, the model URL or hash is wrong."},
+  {"s":"A button calls <code>generate()</code> while <code>load()</code> is still running.","answer":"BitNetNotLoadedException","why":"\"A generation was requested before <code>BitNetEngine.load()</code> completed (or after <code>dispose()</code>).\"","app":"This is a mistake in the app's flow: disable the button until loading is done."},
+  {"s":"The phone has 2 GB of RAM, and the selected model needs 3 GB.","answer":"BitNetUnsupportedDeviceException","why":"The native engine checks RAM <em>before</em> downloading (\"Gate on the SELECTED model's RAM floor before a &gt;1 GB download\") and throws this with <code>availableRamBytes</code> and <code>requiredRamBytes</code>.","app":"Tell the user this phone can't run the model, or offer a smaller one."},
+  {"s":"A crash in native code kills the worker isolate in the middle of a reply.","answer":"BitNetIsolateException","why":"\"The inference isolate exited unexpectedly (e.g. a native crash surfaced as an isolate error). The engine is unloaded; call <code>load()</code> again.\"","app":"Show an error and call <code>load()</code> again before the next message."},
+  {"s":"The user pastes a message so long that it alone doesn't fit in the model's context window.","answer":"BitNetPromptTooLongException","why":"<code>BitNetSession.chat</code> drops old turns automatically and \"only raises this when the newest message alone is too long\".","app":"Ask the user to shorten the message."},
+  {"s":"The app was built with a native library from an older package version, which has no <code>bn_abi_version</code> symbol.","answer":"BitNetLibraryLoadException","why":"<code>native_library.dart</code> throws it with \"The … native library predates bn ABI v…\". It's also thrown when the library file can't be opened at all.","app":"Nothing at runtime: this is a build problem. Rebuild the native library."},
+  {"s":"On the web, <code>index.html</code> is missing the package's WASM glue <code>&lt;script&gt;</code> tags.","answer":"BitNetUnsupportedPlatformException","why":"<code>engine_web.dart</code>: \"BitNetWasm is not defined. Add the WASM glue &lt;script&gt; tags … to your index.html.\"","app":"A setup problem for the developer: add the script tags."}
+ ]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The base class and two of its eleven subclasses:</p>
+<pre data-lang="dart" data-file="lib/src/exceptions/bitnet_exception.dart" data-hl="2,7,11-15,31-33"><code>/// Base exception for all bitnet_flutter_ai errors.
+sealed class BitNetException implements Exception {
+  final String message;
+  const BitNetException(this.message);
+
+  @override
+  String toString() =&gt; 'BitNetException($runtimeType): $message';
+}
+
+/// Device physical RAM is below the minimum required by the selected model.
+final class BitNetUnsupportedDeviceException extends BitNetException {
+  final int availableRamBytes;
+
+  /// Minimum RAM the model requires, in bytes. `0` when unknown (legacy call).
+  final int requiredRamBytes;
+
+  const BitNetUnsupportedDeviceException(
+    this.availableRamBytes, {
+    this.requiredRamBytes = 0,
+    String? modelName,
+  }) : super(
+          'Device RAM (${availableRamBytes ~/ (1024 * 1024)} MB) is below the '
+          '${requiredRamBytes ~/ (1024 * 1024)} MB minimum required'
+          '${modelName != null ? ' by $modelName' : ''}.',
+        );
+}
+// …
+
+/// The downloaded GGUF file SHA-256 does not match the expected hash.
+/// The corrupt file is deleted before this exception is thrown.
+final class BitNetHashMismatchException extends BitNetException {
+  final String expectedHash;
+  final String actualHash;
+  // …
+}</code></pre>
+      <p>Inside the worker isolate, <code>_init</code> cleans up and <code>rethrow</code>s, and then turns anything that isn't a <code>BitNetException</code> into one before it crosses to the main isolate:</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart" data-hl="7-9,13-16"><code>  void _init(_CmdInit cmd) {
+    try {
+      final backend = _factory(cmd.backend);
+      try {
+        backend.init(cmd.modelPath, nCtx: cmd.nCtx, nThreads: cmd.nThreads);
+        backend.setAbortFlag(cmd.abortFlagAddress);
+      } catch (_) {
+        backend.free();
+        rethrow;
+      }
+      _backend = backend;
+      cmd.replyPort.send(const _MsgOk());
+    } catch (e) {
+      cmd.replyPort.send(_MsgError(e is BitNetException
+          ? e
+          : BitNetInitException(message: e.toString())));
+    }
+  }</code></pre>
+      <p>And <code>finally</code> closes the HTTP client, but only if the cache created it:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="12-13"><code>    // Download (with optional resume). Only close the client when we own it —
+    // a caller-supplied one stays the caller's to manage.
+    final httpClient = client ?? http.Client();
+    try {
+      await _download(
+        model: model,
+        tempFile: tempFile,
+        modelFile: modelFile,
+        onProgress: onProgress,
+        client: httpClient,
+      );
+    } finally {
+      if (client == null) httpClient.close();
+    }</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>sealed</code> (module 04): an app can <code>switch</code> over a <code>BitNetException</code> and the compiler checks that every kind has a message.</li>
+        <li>Each subclass carries <strong>data</strong> the app can use (<code>requiredRamBytes</code>, <code>httpStatusCode</code>), not just a string.</li>
+        <li>The messages say what to do next: "The file has been deleted and will be re-downloaded on the next call."</li>
+        <li>The inner <code>catch (_)</code> frees the half-made backend and <code>rethrow</code>s; the outer <code>catch</code> wraps unknown errors, so callers only ever see the package's types.</li>
+        <li><code>_MsgError</code> carries only the exception, so the worker's stack trace stays in the worker. A <code>StackTrace</code> <em>can</em> be sent through a port (we tested it), but the package keeps its messages small. When it forwards errors on the main side, <code>BitNetSession.chat</code> does pass the trace: <code>out.addError(e, st)</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li><code>catch (e)</code> with no <code>on</code> around a big block. It catches your own bugs too and shows them as "network problem" (step 1).<span class="fix">Catch the exact types you can handle: <code>on BitNetDownloadException catch (e)</code>. Effective Dart: "AVOID catches without on clauses".</span></li>
+        <li><code>throw e;</code> inside a <code>catch</code>. The stack trace now points at your <code>catch</code>, not at the real cause.<span class="fix">Use <code>rethrow;</code>, or <code>Error.throwWithStackTrace(e, st)</code> when you're no longer in the <code>catch</code>.</span></li>
+        <li>Calling an <code>async</code> function without <code>await</code> inside a <code>try</code>. The error arrives after the <code>try</code> has ended and is unhandled (step 5). The analyzer stays silent unless you enable the <code>unawaited_futures</code> lint.<span class="fix"><code>await</code> it, or attach <code>.catchError</code> / handle it where the future ends up.</span></li>
+        <li>Throwing plain strings or a generic <code>Exception('failed')</code> from a package. Users can only compare message text, which you'll change one day.<span class="fix">Throw your own types, with fields for the data the caller needs.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Give your fake LLM its own exceptions. Create a sealed <code>FakeLlmException</code> with three final subclasses: not loaded, prompt too long (with the word count and the limit as fields), and crashed. Write <code>String userMessage(FakeLlmException e)</code> with a <code>switch</code> and no <code>default</code>. Make <code>generate</code> throw the first two, and catch them with <code>on FakeLlmException</code>.</p>
+      <details class="reveal"><summary>Hint 1</summary><p>Start from module 04's sealed example. The subclasses call <code>super('message')</code> so <code>toString</code> can live in the base class.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>An <code>async*</code> function can <code>throw</code>: the error becomes an error event, and <code>await for</code> rethrows it inside your <code>try</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/fake_llm_errors.dart"><code>sealed class FakeLlmException implements Exception {
+  final String message;
+  const FakeLlmException(this.message);
+
+  @override
+  String toString() =&gt; '$runtimeType: $message';
+}
+
+final class FakeLlmNotLoadedException extends FakeLlmException {
+  const FakeLlmNotLoadedException() : super('Call load() before generate().');
+}
+
+final class FakeLlmPromptTooLongException extends FakeLlmException {
+  final int words;
+  final int limit;
+  FakeLlmPromptTooLongException(this.words, this.limit)
+      : super('Prompt has $words words; the limit is $limit.');
+}
+
+final class FakeLlmCrashedException extends FakeLlmException {
+  const FakeLlmCrashedException(super.message);
+}
+
+String userMessage(FakeLlmException e) =&gt; switch (e) {
+      FakeLlmNotLoadedException() =&gt; 'The model is still loading.',
+      FakeLlmPromptTooLongException(:final limit) =&gt;
+        'Please shorten your message (at most $limit words).',
+      FakeLlmCrashedException() =&gt; 'Something went wrong. Please restart the chat.',
+    };
+
+class FakeLlm {
+  bool _loaded = false;
+
+  void load() =&gt; _loaded = true;
+
+  Stream&lt;String&gt; generate(String prompt) async* {
+    if (!_loaded) throw const FakeLlmNotLoadedException();
+    final words = prompt.split(' ');
+    if (words.length &gt; 5) throw FakeLlmPromptTooLongException(words.length, 5);
+    for (final w in words.reversed) {
+      yield w;
+    }
+  }
+}
+
+Future&lt;void&gt; main() async {
+  final llm = FakeLlm();
+  for (final prompt in ['hello there', 'hello there', 'one two three four five six']) {
+    try {
+      await for (final token in llm.generate(prompt)) {
+        print('token: $token');
+      }
+    } on FakeLlmException catch (e) {
+      print('${userMessage(e)}  [log: $e]');
+    }
+    llm.load();
+  }
+}</code></pre>
+<pre data-lang="text"><code>The model is still loading.  [log: FakeLlmNotLoadedException: Call load() before generate().]
+token: there
+token: hello
+Please shorten your message (at most 5 words).  [log: FakeLlmPromptTooLongException: Prompt has 6 words; the limit is 5.]</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux (<code>dart analyze</code>: no issues). Add a fourth subclass and the <code>switch</code> stops compiling until you handle it.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"Your package's model download fails because the server is down. What should it throw?",
+  "options":[
+   {"t":"A subclass of your package's exception type, implementing <code>Exception</code>","ok":true,"why":"An expected failure the caller should handle, with data fields (like <code>httpStatusCode</code>)."},
+   {"t":"A <code>StateError</code>","why":"<code>StateError</code> is an <code>Error</code>: it signals a bug, and callers shouldn't catch it."},
+   {"t":"The string <code>'download failed'</code>","why":"Dart lets you throw any object, but callers can then only compare text. Throw a type."}]},
+ {"q":"What is wrong with this handler?",
+  "code":"try {\n  await engine.load(model);\n} catch (e) {\n  showSnackBar('Check your internet connection');\n}",
+  "options":[
+   {"t":"Nothing: it catches every failure","why":"That's the problem: it also catches bugs and unrelated failures, and shows them all as a network issue."},
+   {"t":"<code>catch</code> can't be used with <code>await</code>","why":"It can: an awaited future's error is thrown at the <code>await</code>."},
+   {"t":"It catches everything, including bugs and low-RAM errors, and reports them all as a network problem","ok":true,"why":"Catch <code>on BitNetDownloadException</code> for that message, and handle other types separately."}]},
+ {"q":"Inside a <code>catch (e)</code> block, what is the difference between <code>rethrow;</code> and <code>throw e;</code>?",
+  "options":[
+   {"t":"<code>rethrow</code> keeps the original stack trace; <code>throw e</code> starts a new one at that line","ok":true,"why":"We printed both: the <code>throw e</code> trace begins in the catch block, hiding where the error came from."},
+   {"t":"None, they're the same","why":"The exception is the same object, but the stack trace differs."},
+   {"t":"<code>throw e</code> wraps the exception in a new one","why":"It throws the same object; only the trace is new."}]},
+ {"q":"When does a <code>finally</code> block run?",
+  "options":[
+   {"t":"Only when an exception was thrown","why":"That's what <code>catch</code> is for. <code>finally</code> also runs on success."},
+   {"t":"Always: after success, after a <code>catch</code>, and even when the error is rethrown","ok":true,"why":"In step 4 it ran between \"log:\" and the outer handler, while the exception was on its way out."},
+   {"t":"Only when no exception was thrown","why":"Then it couldn't release resources after a failure, which is its main job."}]},
+ {"q":"A call <code>download(url);</code> (no <code>await</code>) is inside a <code>try</code> with <code>on DownloadFailed</code>. The future fails. What happens?",
+  "options":[
+   {"t":"The <code>catch</code> handles it","why":"The <code>try</code> has already finished when the future fails."},
+   {"t":"The error is silently ignored","why":"It isn't ignored: it's reported as an unhandled exception."},
+   {"t":"The <code>try</code> ends first; the error is unhandled and reported after <code>main is done</code>","ok":true,"why":"Step 5 shows it. <code>await</code> the call to make the <code>try</code> wait for it."}]},
+ {"q":"The package's worker sends <code>_MsgError(error)</code> to the main isolate. What doesn't arrive?",
+  "options":[
+   {"t":"The exception's message","why":"The exception object, message and fields included, is sent."},
+   {"t":"The worker's stack trace","ok":true,"why":"Only the exception is in the message. A <code>StackTrace</code> could be sent too, but the package doesn't."},
+   {"t":"The exception's type","why":"The object keeps its type, so <code>on BitNetIsolateException</code> still works on the main side."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li><code>Exception</code>: an expected failure, meant to be caught. <code>Error</code>: a bug, meant to be fixed.</li>
+        <li>Catch precise types with <code>on X catch (e, st)</code>; a bare <code>catch</code> hides bugs.</li>
+        <li><code>rethrow</code> keeps the stack trace; <code>finally</code> always runs.</li>
+        <li>Async errors only reach your <code>try</code> if you <code>await</code> inside it.</li>
+        <li>A package exposes a sealed family of exceptions with useful fields and messages that say what to do.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/exception-picker.js"></script>
+</body>
+</html>

@@ -21,7 +21,7 @@ window.SITE = {
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45 },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50 },
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40 },
-    { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35, soon: true },
+    { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35 },
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45, soon: true },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60, soon: true }
   ],
@@ -61,7 +61,11 @@ window.SITE = {
     { id: "replacement-char", term: "Replacement character (U+FFFD)", def: "The symbol � that a decoder inserts for bytes that aren't valid UTF-8, when told to allow malformed input." },
     { id: "conditional-import", term: "Conditional import", def: "An import (or export) that names a different file depending on which Dart libraries exist when the app is compiled, e.g. import 'a.dart' if (dart.library.js_interop) 'b.dart'; Only the chosen file is compiled." },
     { id: "dart2wasm", term: "dart2js / dart2wasm", def: "The two compilers that turn Dart into web code: dart2js produces JavaScript, dart2wasm produces WebAssembly. Native apps use the Dart VM instead." },
-    { id: "kisweb", term: "kIsWeb", def: "A Flutter constant that is true when the app was compiled for the web. Defined as bool.fromEnvironment('dart.library.js_interop')." }
+    { id: "kisweb", term: "kIsWeb", def: "A Flutter constant that is true when the app was compiled for the web. Defined as bool.fromEnvironment('dart.library.js_interop')." },
+    { id: "exception", term: "Exception", def: "Something thrown for an expected failure (no network, corrupt file) that callers should catch and handle. Dart's base type is Exception." },
+    { id: "error-type", term: "Error (Dart type)", def: "Something thrown for a bug, such as RangeError or TypeError: a failure the programmer should have avoided. Fix the code instead of catching it." },
+    { id: "stack-trace", term: "Stack trace", def: "The list of function calls that led to a throw, with file and line numbers. Get it with catch (e, st); keep it with rethrow." },
+    { id: "rethrow", term: "rethrow", def: "Inside a catch block, passes the same exception on to the caller with its original stack trace." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -104,6 +108,11 @@ window.SITE = {
     { title: "M06 · Conditional import syntax", url: "learn/06-conditional-imports.html#syntax", text: "conditional import export if dart.library stub" },
     { title: "M06 · dart.library.js_interop vs dart.library.html", url: "learn/06-conditional-imports.html#which-flag", text: "dart2wasm dart2js html js_interop kIsWeb flag" },
     { title: "M06 · Pick a build target (try it)", url: "learn/06-conditional-imports.html#try", text: "platform picker android ios linux web wasm" },
-    { title: "M06 · Conditional import vs runtime check", url: "learn/06-conditional-imports.html#compare", text: "kIsWeb Platform.isAndroid runtime compile time" }
+    { title: "M06 · Conditional import vs runtime check", url: "learn/06-conditional-imports.html#compare", text: "kIsWeb Platform.isAndroid runtime compile time" },
+    { title: "M07 · Exception or Error?", url: "learn/07-errors.html#exception-vs-error", text: "Exception Error RangeError StateError catch bug" },
+    { title: "M07 · try, on, catch, rethrow, finally", url: "learn/07-errors.html#toolkit", text: "try on catch stack trace rethrow finally" },
+    { title: "M07 · Errors in futures and streams", url: "learn/07-errors.html#async-errors", text: "await unawaited future error stream onError addError throwWithStackTrace" },
+    { title: "M07 · Which exception? (try it)", url: "learn/07-errors.html#try", text: "BitNetDownloadException HashMismatch NotLoaded UnsupportedDevice Isolate PromptTooLong LibraryLoad" },
+    { title: "M07 · BitNetException hierarchy", url: "learn/07-errors.html#package", text: "sealed BitNetException bitnet_exception.dart _MsgError" }
   ]
 };
