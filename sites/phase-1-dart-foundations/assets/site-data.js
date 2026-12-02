@@ -79,6 +79,7 @@ window.SITE = {
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
     { title: "M00 · Your first Dart program", url: "learn/00-welcome.html#first-program", text: "dart create -t console dart run bin lib test pubspec.yaml" },
     { title: "M00 · The map: from a tap to the CPU", url: "learn/00-welcome.html#layers", text: "layers session engine isolate ffi c bridge llama.cpp cpu web worker wasm" },
+    { title: "M00 · Does the session send the whole chat every time?", url: "learn/00-welcome.html#whole-chat", text: "chat history prompt template resend conversation memory maxHistoryTurns clearHistory KV cache prefix reuse" },
     { title: "M00 · Where each phase fits", url: "learn/00-welcome.html#phases", text: "phases overview course plan" },
     { title: "M00 · How to use this site", url: "learn/00-welcome.html#this-site", text: "notes progress search glossary simulation" },
     { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" },

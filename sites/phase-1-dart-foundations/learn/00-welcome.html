@@ -90,7 +90,7 @@ void main(List&lt;String&gt; arguments) {
     <p>When the user sends a message, the request travels down through these layers, and the answer travels back up. Each layer has one job:</p>
     <ol>
       <li><strong>Your Flutter app</strong> shows the chat and calls the package.</li>
-      <li><strong><code>BitNetSession</code></strong> keeps the chat history and turns it into one prompt string in the format the model expects.</li>
+      <li><strong><code>BitNetSession</code></strong> remembers the conversation so far. For every new message it writes the whole conversation (the earlier messages, the replies and the new message) into one piece of text, the <em>prompt</em>, laid out the way this model was trained to read it. <a href="#whole-chat">Why the whole conversation?</a></li>
       <li><strong><code>BitNetEngine</code></strong> is an interface: the methods every engine has (<code>load</code>, <code>generateTokens</code>, <code>dispose</code> …). There are two engines behind it, one for native platforms and one for the web.</li>
       <li><strong>The inference isolate.</strong> On Android, iOS and Linux the native engine runs the model on a separate <a class="term" href="../glossary.html#term-isolate">isolate</a>, a Dart worker with its own memory. Your UI keeps drawing while the model works.</li>
       <li><strong><a class="term" href="../glossary.html#term-ffi"><code>dart:ffi</code></a></strong> lets that isolate call C functions directly.</li>
@@ -99,6 +99,24 @@ void main(List&lt;String&gt; arguments) {
       <li><strong>The CPU</strong> of the device does the arithmetic.</li>
     </ol>
     <p>In a browser, layers 4 to 7 are replaced: the web engine uses <code>dart:js_interop</code> to talk to a Web Worker that runs the same C code compiled to <a class="term" href="../glossary.html#term-wasm">WebAssembly</a>.</p>
+
+    <h3 id="whole-chat">Does the session send the whole chat every time?</h3>
+    <p>Yes. A language model has no memory between two calls: it only sees the text it is given right now. So on every <code>chat()</code> call, <code>BitNetSession</code> adds the new message to its history and builds the prompt again from the start. These are the two prompts the package builds for a two-message chat with the default model (made by running the package&#39;s own template code from <code>lib/src/session/chat_templates.dart</code>):</p>
+    <p><strong>First message</strong></p>
+    <pre class="prompt-text"><code>Human: You are a friendly finance assistant.
+
+How can I save more?&lt;|eot_id|&gt;BITNETAssistant: </code></pre>
+    <p><strong>Second message</strong>: the whole first exchange comes again, then the new part (highlighted).</p>
+    <pre class="prompt-text"><code>Human: You are a friendly finance assistant.
+
+How can I save more?&lt;|eot_id|&gt;BITNETAssistant: <mark>Track your spending for a month.&lt;|eot_id|&gt;Human: What should I track first?&lt;|eot_id|&gt;BITNETAssistant: </mark></code></pre>
+    <p>Each prompt ends with <code>BITNETAssistant: </code> left open: the model's reply is the text it writes next. <code>&lt;|eot_id|&gt;</code> is the marker this model uses for "end of turn".</p>
+    <p>Two things keep this from getting slower and slower:</p>
+    <ul>
+      <li><strong>The start isn&#39;t processed again.</strong> The second prompt begins with the whole first prompt, letter for letter. The C bridge keeps the work it did for the last prompt, reuses it for the part that matches, and only processes the rest (<code>bn_prompt</code> in <code>native/bn_core.inc</code> keeps "the longest common prefix"). How that memory works, the <em>KV cache</em>, is Phase 6.</li>
+      <li><strong>Old messages are dropped.</strong> The session keeps at most 12 entries (<code>maxHistoryTurns</code>; a question and its reply are two). If the prompt would leave no room for the reply in the model's window, it drops the oldest messages first. The model then no longer knows what was in them.</li>
+    </ul>
+    <p>You can see the history yourself: <code>session.history</code> lists it, and <code>session.clearHistory()</code> starts a new conversation.</p>
 
     <h3 id="why-layers">Why so many layers?</h3>
     <ul>

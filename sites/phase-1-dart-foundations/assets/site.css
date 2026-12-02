@@ -195,3 +195,8 @@ button.us-gap:hover::after, button.us-gap:focus-visible::after { content: ""; po
 .ss-btns .btn.ss-right { border-color: var(--ok); background: var(--ok-soft); }
 .ss-btns .btn.ss-picked:not(.ss-right) { border-color: var(--bad); text-decoration: line-through; }
 .ss-why { margin-top: .45rem; font-size: .93rem; outline: none; }
+
+/* M00 #whole-chat: prompts are one long line; wrap them so the repeated
+   start is visible without scrolling (from N-004). */
+.prompt-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-text mark { background: var(--accent-soft); color: inherit; border-radius: 2px; }
