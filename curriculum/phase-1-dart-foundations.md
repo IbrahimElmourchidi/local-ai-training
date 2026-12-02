@@ -133,7 +133,8 @@ Walkthrough (▶), Try it (>_), Compare/Details (if any), Quiz focus, Exercise.
 - **Package anchors:** `lib/src/engine/bitnet_engine.dart`
   (`class Utf8StreamDecoder`); `test/utf8_stream_decoder_test.dart`.
 - **▶ Walkthrough:** "🙂" → 4 bytes → split as token A (2 bytes) + token B
-  (2 bytes) → naive decode shows `��`, buffered decode shows 🙂.
+  (2 bytes) → naive decode shows `���` (three U+FFFD, measured with Dart
+  3.14.0), buffered decode shows 🙂.
 - **>_ Try it:** type any text, see bytes, drag split points, compare naive
   vs streaming decoding.
 - **Quiz focus:** byte counts of characters; what the naive decoder prints.
@@ -154,7 +155,9 @@ Walkthrough (▶), Try it (>_), Compare/Details (if any), Quiz focus, Exercise.
 - **>_ Try it:** pick a target (Android / iOS / Linux / Web), and the widget
   shows which files are compiled in and which are dropped.
 - **Compare:** conditional import vs runtime `if (kIsWeb)`.
-- **Quiz focus:** why a `dart:io` import breaks a web build.
+- **Quiz focus:** why a `dart:ffi` import breaks a web build (corrected
+  2026-12-02: `dart:io` compiles on dart2js and dart2wasm; its calls throw
+  `UnsupportedError` at runtime).
 - **Exercise:** a `currentPlatformName()` function with io and web
   implementations; run it on Linux and in Chrome.
 
@@ -202,8 +205,9 @@ Walkthrough (▶), Try it (>_), Compare/Details (if any), Quiz focus, Exercise.
   `test/session_test.dart`; `test/turn_stop_detector_test.dart`;
   `test/utf8_stream_decoder_test.dart`.
 - **Compare:** fake vs mock (mocktail).
-- **Quiz focus:** a test that passes but tests nothing (unawaited
-  `expectLater`); choosing fake vs mock.
+- **Quiz focus:** a test that passes but tests nothing (corrected
+  2026-12-02: checking a `listen`-filled list right away; an unawaited
+  `expectLater` still fails the test in package:test); choosing fake vs mock.
 - **Exercise:** test your fake LLM: token order, cancel, error, UTF-8 split.
 
 ### Capstone — "Fake LLM engine"
@@ -214,4 +218,6 @@ test suite. Then compare its structure with `lib/src/engine/` in the package.
 
 ### Playground widgets (this site)
 event-loop, stream-marbles, isolate-timeline, message-protocol, utf8-splitter,
-platform-picker, modifier-builder.
+platform-picker, modifier-builder. Also built while writing the modules:
+layer-map, package-explorer, predict-output, stream-pipeline, code-steps,
+exception-picker (also used in M09), semver-sorter.

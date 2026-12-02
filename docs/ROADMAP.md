@@ -7,7 +7,7 @@ Update this file at the end of every session.
 
 | Phase | Site | Modules | Status |
 |---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | in progress (scaffolded) |
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | in progress (M00–M09 done, waiting for review; site pages + capstone todo) |
 | 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | todo |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | todo |
