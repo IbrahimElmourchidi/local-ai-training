@@ -44,6 +44,8 @@
       <dd>The two compilers that turn Dart into web code: dart2js produces JavaScript, dart2wasm produces WebAssembly. Native apps use the Dart VM instead.</dd>
       <dt id="term-ffi">dart:ffi</dt>
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
+      <dt id="term-dependency-injection">Dependency injection</dt>
+      <dd>Passing the objects a class needs (such as an engine) into its constructor instead of creating them inside, so tests can pass a fake.</dd>
       <dt id="term-error-type">Error (Dart type)</dt>
       <dd>Something thrown for a bug, such as RangeError or TypeError: a failure the programmer should have avoided. Fix the code instead of catching it.</dd>
       <dt id="term-event-loop">Event loop</dt>
@@ -52,6 +54,8 @@
       <dd>Something thrown for an expected failure (no network, corrupt file) that callers should catch and handle. Dart's base type is Exception.</dd>
       <dt id="term-exhaustive">Exhaustiveness</dt>
       <dd>The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value.</dd>
+      <dt id="term-fake">Fake</dt>
+      <dd>A small working stand-in for a real dependency, written for tests, like the package's FakeEngine that streams scripted tokens.</dd>
       <dt id="term-future">Future</dt>
       <dd>An object for one value (or error) that will be available later. An async function returns one; await waits for it.</dd>
       <dt id="term-grapheme">Grapheme cluster</dt>
@@ -70,8 +74,12 @@
       <dd>An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it.</dd>
       <dt id="term-main-isolate">Main isolate</dt>
       <dd>The isolate your program starts on. In a Flutter app it runs the UI, so long work there drops frames.</dd>
+      <dt id="term-matcher">Matcher</dt>
+      <dd>An object that describes what a test expects, used with expect or expectLater: equals, hasLength, isA&lt;T&gt;(), throwsA, emitsInOrder.</dd>
       <dt id="term-microtask">Microtask</dt>
       <dd>A small job on the microtask queue. The event loop runs every waiting microtask before it takes the next event.</dd>
+      <dt id="term-mock">Mock</dt>
+      <dd>A stand-in whose answers each test scripts (when … thenReturn) and whose calls can be checked (verify). mocktail creates them without code generation.</dd>
       <dt id="term-package">Package</dt>
       <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
       <dt id="term-pattern">Pattern</dt>

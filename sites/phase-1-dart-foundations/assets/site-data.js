@@ -23,7 +23,7 @@ window.SITE = {
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40 },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35 },
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45 },
-    { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60, soon: true }
+    { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60 }
   ],
   /* Keep in step with glossary.html (same ids, same definitions). */
   glossary: [
@@ -69,7 +69,11 @@ window.SITE = {
     { id: "public-api", term: "Public API", def: "Everything users of a package can name: the classes, functions and fields its entry file exports. Changing it can break their code." },
     { id: "barrel-file", term: "Barrel file", def: "A library file that only contains export lines, gathering a package's public API into one import, like lib/bitnet_flutter_ai.dart." },
     { id: "semver", term: "Semantic versioning", def: "MAJOR.MINOR.PATCH version numbers: major for breaking changes, minor for new features, patch for fixes. ^1.4.2 allows anything below 2.0.0." },
-    { id: "immutable", term: "Immutable", def: "An object whose fields can't change after it is created. Marked with @immutable; all fields final. Safe to share and to send to isolates." }
+    { id: "immutable", term: "Immutable", def: "An object whose fields can't change after it is created. Marked with @immutable; all fields final. Safe to share and to send to isolates." },
+    { id: "matcher", term: "Matcher", def: "An object that describes what a test expects, used with expect or expectLater: equals, hasLength, isA<T>(), throwsA, emitsInOrder." },
+    { id: "fake", term: "Fake", def: "A small working stand-in for a real dependency, written for tests, like the package's FakeEngine that streams scripted tokens." },
+    { id: "mock", term: "Mock", def: "A stand-in whose answers each test scripts (when … thenReturn) and whose calls can be checked (verify). mocktail creates them without code generation." },
+    { id: "dependency-injection", term: "Dependency injection", def: "Passing the objects a class needs (such as an engine) into its constructor instead of creating them inside, so tests can pass a fake." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -122,6 +126,11 @@ window.SITE = {
     { title: "M08 · What the analyzer tells your users", url: "learn/08-api-design.html#walkthrough", text: "implementation_imports visibleForTesting Deprecated undefined" },
     { title: "M08 · Options classes and copyWith", url: "learn/08-api-design.html#options", text: "immutable const copyWith null clearGrammar GenerationOptions" },
     { title: "M08 · Semantic versioning", url: "learn/08-api-design.html#semver", text: "major minor patch caret breaking change pubspec version" },
-    { title: "M08 · Breaking or not? (try it)", url: "learn/08-api-design.html#try", text: "breaking change enum sealed interface override semver sorter" }
+    { title: "M08 · Breaking or not? (try it)", url: "learn/08-api-design.html#try", text: "breaking change enum sealed interface override semver sorter" },
+    { title: "M09 · A test file: test, group, setUp, expect", url: "learn/09-testing-basics.html#basics", text: "package:test flutter_test dart test flutter test group setUp tearDown expect" },
+    { title: "M09 · Testing futures and streams", url: "learn/09-testing-basics.html#streams", text: "expectLater emitsInOrder emitsError emitsDone throwsA" },
+    { title: "M09 · A test that passes but tests nothing", url: "learn/09-testing-basics.html#walkthrough", text: "false pass listen await toList timeout" },
+    { title: "M09 · Will this test pass? (try it)", url: "learn/09-testing-basics.html#try", text: "predict test result passes fails times out" },
+    { title: "M09 · Fake vs mock", url: "learn/09-testing-basics.html#compare", text: "fake mock mocktail when thenAnswer verify dependency injection FakeEngine" }
   ]
 };

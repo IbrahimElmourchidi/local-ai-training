@@ -1,17 +1,19 @@
 /* exception-picker — M07 "Try it": a scenario is shown; the learner picks
    which of the package's exception classes it throws, then sees the answer,
    why, and what an app should do. Data comes from a <script type="application/json">
-   inside the element: { classes: [names], scenarios: [{ s, answer, why, app }] }.
-   Every answer is taken from the doc comments in
-   lib/src/exceptions/bitnet_exception.dart (package 0.3.0-beta.1). */
+   inside the element: { classes: [names], scenarios: [{ s, answer, why, app }],
+   groupLabel?, actTitle? }. Also used by M09 ("will this test pass?") with
+   groupLabel/actTitle set. In M07 every answer is taken from the doc comments
+   in lib/src/exceptions/bitnet_exception.dart (package 0.3.0-beta.1); in M09
+   every answer was recorded with dart test. */
 Widgets.register("exception-picker", function (el) {
   var esc = Core.esc;
   var data = JSON.parse(el.querySelector('script[type="application/json"]').textContent);
   var i = 0, score = 0, answered = false;
   el.innerHTML =
     '<div class="ep-head"><span class="ep-count muted"></span><span class="ep-score muted"></span></div>' +
-    '<p class="ep-scenario"></p>' +
-    '<div class="ep-options" role="group" aria-label="Exception classes"></div>' +
+    '<div class="ep-scenario"></div>' +
+    '<div class="ep-options" role="group" aria-label="' + esc(data.groupLabel || "Exception classes") + '"></div>' +
     '<div class="widget-out ep-out" aria-live="polite" hidden></div>' +
     '<div class="ep-nav"><button type="button" class="btn primary ep-next" hidden>Next scenario →</button></div>';
   var opts = el.querySelector(".ep-options"), out = el.querySelector(".ep-out"), next = el.querySelector(".ep-next");
@@ -38,7 +40,7 @@ Widgets.register("exception-picker", function (el) {
     });
     if (!ok) b.classList.add("ep-wrong");
     b.setAttribute("aria-pressed", "true");
-    out.innerHTML = '<p><strong class="' + (ok ? "ep-yes" : "ep-no") + '">' + (ok ? "Right: " : "Not quite. It's ") + "</strong><code>" + esc(sc.answer) + "</code></p><p>" + sc.why + "</p><p><strong>What the app should do:</strong> " + sc.app + "</p>";
+    out.innerHTML = '<p><strong class="' + (ok ? "ep-yes" : "ep-no") + '">' + (ok ? "Right: " : "Not quite. It's ") + "</strong><code>" + esc(sc.answer) + "</code></p><p>" + sc.why + "</p>" + (sc.app ? "<p><strong>" + esc(data.actTitle || "What the app should do:") + "</strong> " + sc.app + "</p>" : "");
     out.hidden = false;
     el.querySelector(".ep-score").textContent = "Score: " + score;
     next.textContent = i < data.scenarios.length - 1 ? "Next scenario →" : "Start again ↺";

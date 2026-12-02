@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing async Dart code · Phase 1</title>
+<meta name="description" content="Unit tests with package:test, testing futures and streams with expectLater and stream matchers, tests that pass without testing anything, and fakes vs mocks.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="09-testing-basics">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Testing async Dart code</h1>
+      <p class="subtitle">Prove that your streams, errors and cancellation work, without a real model.</p>
+      <p data-module-meta><span>Prerequisites: <a href="02-streams.html">Streams</a>, <a href="07-errors.html">Errors</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Loading the real model takes seconds and gigabytes, and its output changes from run to run. You can't test a chat feature by running it. Instead, the package tests its session logic against a <a class="term" href="../glossary.html#term-fake">fake</a> engine that streams scripted tokens instantly, can fail on cue and records what it was asked. Async tests also have traps of their own: a test can pass while checking nothing. This module shows both.</p>
+    </section>
+
+    <h2 id="basics">A test file</h2>
+    <p>Tests live in <code>test/</code>, in files ending in <code>_test.dart</code>. A plain Dart package uses <code>package:test</code> and runs them with <code>dart test</code>; a Flutter package imports <code>package:flutter_test/flutter_test.dart</code> instead and runs <code>flutter test</code>. The functions and <a class="term" href="../glossary.html#term-matcher">matchers</a> below are the same in both.</p>
+<pre data-lang="dart"><code>import 'package:test/test.dart';
+
+void main() {
+  group('Session', () {                       // a named set of tests
+    late FakeEngine engine;
+
+    setUp(() =&gt; engine = FakeEngine());       // runs before each test
+
+    test('chat adds two turns to history', () async {
+      final session = Session(engine);        // arrange
+      await session.chat('Hello').toList();   // act
+      expect(session.history, hasLength(2));  // assert
+    });
+  });
+}</code></pre>
+    <ul>
+      <li><code>expect(actual, matcher)</code> checks a value now. Matchers include <code>equals</code> (the default for plain values), <code>hasLength</code>, <code>isA&lt;T&gt;()</code>, <code>isTrue</code>, <code>throwsA(…)</code>.</li>
+      <li>A test body can be <code>async</code>. "The test runner won't consider the test finished until the returned Future completes" (<code>package:test</code> docs).</li>
+      <li><code>setUp</code> and <code>tearDown</code> run before and after <em>each</em> test, so every test starts fresh.</li>
+    </ul>
+
+    <h2 id="streams">Testing futures and streams</h2>
+    <p>For a value that arrives later, use <code>expectLater</code>, which returns a <code>Future</code> you <code>await</code>. With a stream, combine it with stream matchers:</p>
+<pre data-lang="dart"><code>await expectLater(engine.generate('Hi'), emitsInOrder([
+  'Hel',                                    // next event equals 'Hel'
+  'lo',
+  emitsDone,                                // then the stream closes
+]));
+
+await expectLater(failing, emitsInOrder([
+  'Hel',
+  emitsError(isA&lt;FakeLlmCrashedException&gt;()),   // then an error event
+]));
+
+expect(() =&gt; session.chat('hi'), throwsA(isA&lt;NotLoadedException&gt;()));
+await expectLater(engine.load(), throwsA(isA&lt;DownloadException&gt;()));</code></pre>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: a test that lies, and how to fix it</h2>
+      <p class="lead">One small stream, <code>tokens()</code>, that yields <code>'Hel'</code> then <code>'lo'</code>. Every output is real <code>dart test</code> output (Dart 3.14.0, test 1.25), with some lines left out.</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{"file": "test/w1_test.dart", "code": "import &#39;package:test/test.dart&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;every token is upper case&#39;, () {\n    final seen = &lt;String&gt;[];\n    tokens().listen(seen.add);\n    for (final t in seen) {\n      expect(t, t.toUpperCase());\n    }\n  });\n}", "hl": "11,13", "label": "dart test", "out": "00:00 +0: every token is upper case\n00:00 +1: All tests passed!", "kind": "ok"}'>The test is <strong>wrong</strong>: <code>'Hel'</code> isn&#39;t upper case. Yet it passes. <code>listen</code> only starts the stream; the events arrive later, so the loop runs over an empty list and no <code>expect</code> runs at all.</li>
+          <li data-state='{"file": "test/w2_test.dart", "code": "import &#39;package:test/test.dart&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;every token is upper case&#39;, () async {\n    final seen = await tokens().toList();\n    for (final t in seen) {\n      expect(t, t.toUpperCase());\n    }\n  });\n}", "hl": "10", "label": "dart test", "out": "00:00 +0 -1: every token is upper case [E]\n  Expected: &#39;HEL&#39;\n    Actual: &#39;Hel&#39;\n     Which: is different.\n  test/w2_test.dart 12:7  main.&lt;fn&gt;\n00:00 +0 -1: Some tests failed.", "kind": "error"}'>Make the body <code>async</code> and <code>await</code> the whole stream with <code>toList()</code>. Now the assertions really run, and the wrong expectation fails, as it should. (Then fix the expectation.)</li>
+          <li data-state='{"file": "test/w3_test.dart", "code": "import &#39;package:test/test.dart&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;emits Hel, lo, then closes&#39;, () async {\n    await expectLater(tokens(), emitsInOrder([&#39;Hel&#39;, &#39;lo&#39;, emitsDone]));\n  });\n}", "hl": "10", "label": "dart test", "out": "00:00 +0: emits Hel, lo, then closes\n00:00 +1: All tests passed!", "kind": "ok"}'>The better tool for streams: <code>expectLater</code> with <code>emitsInOrder</code>. It checks each event in order, and <code>emitsDone</code> checks that the stream closes.</li>
+          <li data-state='{"file": "test/w4_test.dart", "code": "import &#39;package:test/test.dart&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;history is updated after the reply&#39;, () {\n    final seen = &lt;String&gt;[];\n    final reply = tokens().map((t) {\n      seen.add(t);\n      return t;\n    });\n    expectLater(reply, emitsInOrder([&#39;Hel&#39;, &#39;lo&#39;, emitsDone])); // no await\n    expect(seen, [&#39;Hel&#39;, &#39;lo&#39;]);\n  });\n}", "hl": "15,16", "label": "dart test", "out": "00:00 +0 -1: history is updated after the reply [E]\n  Expected: [&#39;Hel&#39;, &#39;lo&#39;]\n    Actual: []\n     Which: at location [0] is [] which shorter than expected\n  test/w4_test.dart 16:5  main.&lt;fn&gt;", "kind": "error"}'>Forgetting <code>await</code> before <code>expectLater</code>. <code>package:test</code> still checks the matcher later, but the next line runs <em>first</em>, while nothing has been consumed: <code>seen</code> is still <code>[]</code>.</li>
+          <li data-state='{"file": "test/w6_test.dart", "code": "import &#39;package:test/test.dart&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;history is updated after the reply&#39;, () async {\n    final seen = &lt;String&gt;[];\n    final reply = tokens().map((t) {\n      seen.add(t);\n      return t;\n    });\n    await expectLater(reply, emitsInOrder([&#39;Hel&#39;, &#39;lo&#39;, emitsDone]));\n    expect(seen, [&#39;Hel&#39;, &#39;lo&#39;]);\n  });\n}", "hl": "15,16", "label": "dart test", "out": "00:00 +0: history is updated after the reply\n00:00 +1: All tests passed!", "kind": "ok"}'>With <code>await</code>, the stream is fully checked before the next line runs. This is the shape of the package&#39;s own tests: <code>await expectLater(…)</code>, then check the side effects.</li>
+          <li data-state='{"file": "test/w5_test.dart", "code": "import &#39;package:test/test.dart&#39;;\nimport &#39;dart:async&#39;;\n\nStream&lt;String&gt; tokens() async* {\n  yield &#39;Hel&#39;;\n  yield &#39;lo&#39;;\n}\n\nvoid main() {\n  test(&#39;a token arrives&#39;, () async {\n    final never = StreamController&lt;String&gt;().stream; // nobody ever adds\n    await expectLater(never, emits(&#39;Hel&#39;));\n  }, timeout: const Timeout(Duration(seconds: 1)));\n}", "hl": "11,13", "label": "dart test", "out": "00:01 +0 -1: a token arrives [E]\n  TimeoutException after 0:00:01.000000: Test timed out after 1 seconds.", "kind": "error"}'>A stream that never emits makes an awaited matcher wait forever. A <code>timeout</code> turns the hang into a clear failure.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: will this test pass?</h2>
+      <p class="lead">Each test below uses the same <code>tokens()</code> stream (<code>'Hel'</code>, then <code>'lo'</code>). Predict what <code>dart test</code> reports. We ran every one of them.</p>
+      <div data-widget="exception-picker">
+        <script type="application/json">
+{"classes":["Passes","Fails","Times out"],"groupLabel":"Test result","actTitle":"Lesson:",
+ "scenarios":[
+  {"s":"<pre><code>test('tokens are upper case', () {\n  final seen = &lt;String&gt;[];\n  tokens().listen(seen.add);\n  for (final t in seen) {\n    expect(t, t.toUpperCase());\n  }\n});</code></pre>","answer":"Passes","why":"<code>All tests passed!</code> The loop runs while <code>seen</code> is still empty, so no <code>expect</code> ever runs. The expectation is wrong, and nothing notices.","app":"A green test proves nothing unless its assertions run. Make it fail once on purpose to be sure."},
+  {"s":"<pre><code>test('emits Hel, LO', () {\n  expectLater(tokens(), emitsInOrder(['Hel', 'LO', emitsDone]));\n});</code></pre>","answer":"Fails","why":"No <code>await</code>, but <code>package:test</code> still waits for the matcher and reports <code>Expected: LO / Actual: lo</code>. The missing <code>await</code> hurts when code after it depends on the stream (walkthrough step 4).","app":"Always <code>await expectLater</code>."},
+  {"s":"<pre><code>test('then without return', () {\n  Future.value(2).then((v) =&gt; expect(v, 3));\n});</code></pre>","answer":"Fails","why":"The test runner catches errors from async callbacks that the test started, so the failure <code>Expected: &lt;3&gt; Actual: &lt;2&gt;</code> is still reported.","app":"It works here, but <code>async</code>/<code>await</code> is clearer and keeps the order obvious."},
+  {"s":"<pre><code>test('listen and check', () {\n  tokens().listen((t) =&gt; expect(t, 'XX'));\n});</code></pre>","answer":"Fails","why":"The callbacks run after the body returns, but they belong to the test, and both failures (<code>Hel</code> and <code>lo</code>) are reported.","app":"Prefer <code>await expectLater(stream, emitsInOrder(…))</code>: one clear message instead of one per event."},
+  {"s":"<pre><code>test('a token arrives', () async {\n  final never = StreamController&lt;String&gt;().stream;\n  await expectLater(never, emits('Hel'));\n}, timeout: const Timeout(Duration(seconds: 1)));</code></pre>","answer":"Times out","why":"Nothing is ever added, so the matcher waits forever: <code>TimeoutException after 0:00:01.000000: Test timed out after 1 seconds.</code>","app":"A hanging async test is usually a stream that never closes or a future that never completes. The default timeout is longer, so set a short one while debugging."},
+  {"s":"<pre><code>Stream&lt;String&gt; failing() async* {\n  yield 'Hel';\n  throw StateError('engine crashed');\n}\n\ntest('crash is reported', () async {\n  await expectLater(failing(),\n      emitsInOrder(['Hel', emitsError(isA&lt;StateError&gt;())]));\n});</code></pre>","answer":"Passes","why":"The <code>throw</code> in an <code>async*</code> function becomes an error event after <code>'Hel'</code>, exactly what the matcher expects.","app":"Test the error paths too; the package does (<code>failAfter</code> in its fake engine)."}
+ ]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: fake vs mock</h2>
+      <p>Both replace a real dependency (the engine) with a stand-in, passed in through the constructor. That only works if your code depends on an <strong>interface</strong> (module 04), like <code>BitNetSession(engine: …)</code> taking any <code>BitNetEngine</code>.</p>
+      <div class="compare-grid">
+        <div>
+          <h3 id="compare-fake">Fake: a small working version</h3>
+<pre data-lang="dart"><code>class FakeEngine implements Engine {
+  List&lt;String&gt; tokens = ['ok'];
+  String? lastPrompt;
+
+  @override
+  Stream&lt;String&gt; generate(String prompt) async* {
+    lastPrompt = prompt;
+    for (final t in tokens) yield t;
+  }
+}</code></pre>
+          <ul>
+            <li>Real behaviour, written by hand once, reused by many tests.</li>
+            <li>Can model streams, delays, failures and cancellation.</li>
+            <li>The package's choice: <code>test/support/fake_engine.dart</code>.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 id="compare-mock">Mock: scripted per test (<code>mocktail</code>)</h3>
+<pre data-lang="dart"><code>class MockEngine extends Mock implements Engine {}
+
+final engine = MockEngine();
+when(() =&gt; engine.generate(any()))
+    .thenAnswer((_) =&gt; Stream.fromIterable(['He', 'llo']));
+
+expect(await reply(engine, 'Hi'), 'Hello');
+verify(() =&gt; engine.generate('Hi')).called(1);</code></pre>
+          <ul>
+            <li>No hand-written class: each test says what to return, and <code>verify</code> checks calls.</li>
+            <li>Good for "was this called, with what?" and for big interfaces.</li>
+            <li>mocktail works "without the need for manual mocks or code generation". We ran this test: it passes.</li>
+          </ul>
+        </div>
+      </div>
+      <p>The package lists <code>mocktail</code> in its <code>dev_dependencies</code>, but none of its tests use it today: a fake turned out simpler for a streaming engine. That's a common outcome.</p>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The fake engine every session test uses (trimmed):</p>
+<pre data-lang="dart" data-file="test/support/fake_engine.dart" data-hl="7,13,15,18,25,43,45,49,50"><code>/// Scriptable in-memory [BitNetEngine] for session-level tests.
+///
+/// Streams [tokens] (one [TokenEvent] each, with [logprob]) after an optional
+/// [perToken] delay, records the last prompt/options it saw, and reports how
+/// its generator ended — an `async*` body unwinds through `finally` when the
+/// subscription is cancelled, which is how real engines learn to stop.
+class FakeEngine implements BitNetEngine {
+  List&lt;String&gt; tokens;
+  double logprob;
+  Duration perToken;
+
+  /// Thrown as a stream error after this many tokens (null = never).
+  int? failAfter;
+  // …
+  String? lastPrompt;
+  GenerationOptions? lastOptions;
+  final List&lt;String&gt; prompts = [];
+  bool generatorTornDown = false;
+  bool ranToCompletion = false;
+  // …
+  @override
+  Stream&lt;TokenEvent&gt; generateTokens(
+    String prompt, {
+    GenerationOptions options = const GenerationOptions(),
+  }) async* {
+    if (!_loaded) throw const BitNetNotLoadedException();
+    lastPrompt = prompt;
+    lastOptions = options;
+    prompts.add(prompt);
+    generatorTornDown = false;
+    ranToCompletion = false;
+    _cancel = false;
+    try {
+      var i = 0;
+      for (final t in tokens) {
+        if (perToken &gt; Duration.zero) {
+          await Future&lt;void&gt;.delayed(perToken);
+        } else {
+          await Future&lt;void&gt;.value();
+        }
+        if (_cancel) return;
+        if (failAfter != null &amp;&amp; i == failAfter) {
+          throw const BitNetInferenceException(message: 'scripted failure');
+        }
+        yield TokenEvent(t, [logprob]);
+        i++;
+      }
+      ranToCompletion = true;
+    } finally {
+      generatorTornDown = true;
+    }
+  }
+  // …
+}</code></pre>
+      <p>And a test that uses its scripted failure:</p>
+<pre data-lang="dart" data-file="test/session_lifecycle_test.dart" data-hl="5-6"><code>    test('an engine error mid-reply surfaces on the stream and rolls the '
+        'user turn back', () async {
+      final session =
+          BitNetSession(engine: FakeEngine(tokens: ['a', 'b', 'c'], failAfter: 1));
+
+      await expectLater(session.chat('Hi').toList(),
+          throwsA(isA&lt;BitNetInferenceException&gt;()));
+      expect(session.history, isEmpty);
+    });</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>implements BitNetEngine</code>: the session can't tell the fake from the real engine.</li>
+        <li>Knobs for each behaviour to test: <code>tokens</code>, <code>perToken</code> delay, <code>failAfter</code>.</li>
+        <li>Recorders for assertions: <code>lastPrompt</code>, <code>lastOptions</code>, <code>prompts</code>, and <code>generatorTornDown</code>, set in <code>finally</code>, which proves that cancelling the subscription stopped the generator (module 02).</li>
+        <li><code>await expectLater(…toList(), throwsA(…))</code>: <code>toList()</code> turns the stream into a future that fails with the stream's error, and the <code>await</code> makes sure the next line, <code>expect(session.history, isEmpty)</code>, runs after the failure.</li>
+        <li>The real FFI engine is tested too, through <code>NativeEngine.withBackend(…)</code> (the <code>@visibleForTesting</code> constructor from module 08) with a fake native backend.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Checking results collected by <code>listen</code> right away. The list is still empty, loops over it do nothing, and the test passes (step 1).<span class="fix"><code>await stream.toList()</code> or <code>await expectLater(stream, …)</code>, and make every new test fail once on purpose.</span></li>
+        <li>Forgetting <code>await</code> before <code>expectLater</code>. The check still runs, but lines after it run first (step 4).<span class="fix">Always <code>await expectLater(…)</code>.</span></li>
+        <li><code>expect(session.chat('hi'), throwsA(…))</code> on a method that throws synchronously: the throw happens while building the arguments, before <code>expect</code> is called.<span class="fix">Wrap it in a closure, as the package does: <code>expect(() =&gt; session.chat('hi'), throwsA(…))</code>.</span></li>
+        <li>Testing against the real model or network. Slow, flaky, and impossible in CI.<span class="fix">Depend on an interface and pass in a fake.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Test a fake LLM that streams <strong>byte pieces</strong> as text (modules 02, 05 and 07 together). Write four tests: tokens arrive in order and the stream closes; an emoji split across two pieces comes out whole; <code>failAfter</code> produces an error event; and cancelling after the first token stops the generator.</p>
+      <details class="reveal"><summary>Hint 1</summary><p>Use a chunked <code>Utf8Decoder</code> inside an <code>async*</code> generator (module 05), and set a <code>stopped</code> flag in <code>finally</code>, like the package's <code>generatorTornDown</code>.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p><code>stream.first</code> cancels the subscription after the first event, so the generator's <code>finally</code> runs.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="lib/fake_llm.dart"><code>import 'dart:convert';
+
+final class FakeLlmCrashedException implements Exception {
+  final String message;
+  const FakeLlmCrashedException(this.message);
+}
+
+/// Streams the given byte pieces as text, like a model emitting tokens.
+class FakeLlm {
+  FakeLlm(this.pieces, {this.failAfter});
+
+  final List&lt;List&lt;int&gt;&gt; pieces;
+
+  /// Throws after this many pieces (null = never).
+  final int? failAfter;
+
+  /// Becomes true when the generator has stopped, for any reason.
+  bool stopped = false;
+
+  Stream&lt;String&gt; generate() async* {
+    final out = StringBuffer();
+    final sink = const Utf8Decoder()
+        .startChunkedConversion(StringConversionSink.fromStringSink(out));
+    try {
+      for (var i = 0; i &lt; pieces.length; i++) {
+        await Future&lt;void&gt;.delayed(Duration.zero);
+        if (i == failAfter) throw const FakeLlmCrashedException('scripted');
+        sink.add(pieces[i]);
+        if (out.isNotEmpty) {
+          yield out.toString();
+          out.clear();
+        }
+      }
+      sink.close();
+    } finally {
+      stopped = true;
+    }
+  }
+}</code></pre>
+<pre data-lang="dart" data-file="test/fake_llm_test.dart"><code>import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:tlab/fake_llm.dart';
+
+void main() {
+  late FakeLlm llm;
+
+  group('FakeLlm', () {
+    setUp(() {
+      llm = FakeLlm([utf8.encode('Hi'), utf8.encode(' there')]);
+    });
+
+    test('emits tokens in order, then closes', () async {
+      await expectLater(llm.generate(), emitsInOrder(['Hi', ' there', emitsDone]));
+    });
+
+    test('joins an emoji split across two pieces', () async {
+      final bytes = utf8.encode('Hi 🙂!');
+      llm = FakeLlm([bytes.sublist(0, 5), bytes.sublist(5)]);
+      await expectLater(llm.generate(), emitsInOrder(['Hi ', '🙂!', emitsDone]));
+    });
+
+    test('reports a crash as a stream error', () async {
+      llm = FakeLlm([utf8.encode('Hi'), utf8.encode(' there')], failAfter: 1);
+      await expectLater(
+        llm.generate(),
+        emitsInOrder(['Hi', emitsError(isA&lt;FakeLlmCrashedException&gt;())]),
+      );
+    });
+
+    test('stops generating when the listener cancels', () async {
+      final first = await llm.generate().first;
+      expect(first, 'Hi');
+      expect(llm.stopped, isTrue);
+    });
+  });
+}</code></pre>
+<pre data-lang="text"><code>$ dart test test/fake_llm_test.dart
+00:00 +4: All tests passed!</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 and test 1.25 on Linux, in a package named <code>tlab</code> (change the import to your package's name). Then break it on purpose: decode each piece with <code>utf8.decode</code> and watch the emoji test fail.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"A test does <code>tokens().listen(seen.add);</code> and then loops over <code>seen</code> with an <code>expect</code> inside. The expectation is wrong. What happens?",
+  "options":[
+   {"t":"The test fails","why":"It would, if the <code>expect</code> ever ran. <code>seen</code> is still empty when the loop runs."},
+   {"t":"The test passes, because no <code>expect</code> runs","ok":true,"why":"We ran it: <code>All tests passed!</code> Collect with <code>await stream.toList()</code> instead."},
+   {"t":"The test times out","why":"The body returns right away; nothing waits."}]},
+ {"q":"Which line checks that a stream emits <code>'a'</code>, then <code>'b'</code>, then closes?",
+  "options":[
+   {"t":"<code>expect(stream, ['a', 'b']);</code>","why":"A stream isn't a list; this compares the stream object to a list and fails."},
+   {"t":"<code>await expectLater(stream.toList(), ['a', 'b', null]);</code>","why":"<code>toList()</code> has no \"done\" element; that list would be <code>['a', 'b']</code>."},
+   {"t":"<code>await expectLater(stream, emitsInOrder(['a', 'b', emitsDone]));</code>","ok":true,"why":"Stream matchers check events one by one, and <code>emitsDone</code> checks the close."}]},
+ {"q":"Why <code>await expectLater(…)</code> rather than calling it without <code>await</code>?",
+  "options":[
+   {"t":"So that code after it runs only once the stream has been checked","ok":true,"why":"Without it, the next line runs first: in step 4, <code>seen</code> was still <code>[]</code>."},
+   {"t":"Without <code>await</code> the matcher is never checked","why":"<code>package:test</code> still waits for it and reports failures; we tested it. Order is the problem."},
+   {"t":"<code>expectLater</code> only works in a <code>setUp</code>","why":"It works in any test body."}]},
+ {"q":"Your session class creates its engine itself: <code>final engine = NativeEngine(model);</code> inside the constructor. What's the testing problem?",
+  "options":[
+   {"t":"None, tests can still run","why":"They'd load the real native library and model: slow, and impossible on a CI machine."},
+   {"t":"Tests can't swap in a fake; the engine should be passed in (dependency injection)","ok":true,"why":"Like <code>BitNetSession(engine: …)</code>: tests pass a <code>FakeEngine</code>."},
+   {"t":"Dart doesn't allow constructors to create objects","why":"It does; the issue is that the dependency is fixed."}]},
+ {"q":"When is a mock (mocktail) a better choice than a hand-written fake?",
+  "options":[
+   {"t":"When you need streams with delays, failures and cancellation","why":"That's where a fake shines; the package chose a fake for exactly this."},
+   {"t":"Never; mocks are deprecated","why":"They're a normal tool; mocktail is actively used."},
+   {"t":"When you mostly want to check that a method was called with certain arguments","ok":true,"why":"<code>verify(() =&gt; engine.generate('Hi')).called(1)</code> is what mocks are good at."}]},
+ {"q":"How does the package's <code>FakeEngine</code> let a test check that cancelling a chat really stopped generation?",
+  "options":[
+   {"t":"It sets <code>generatorTornDown = true</code> in the generator's <code>finally</code>","ok":true,"why":"Cancelling the subscription unwinds the <code>async*</code> body through <code>finally</code>."},
+   {"t":"It counts calls to <code>dispose()</code>","why":"Cancelling a stream doesn't dispose the engine."},
+   {"t":"It reads the session's private fields","why":"Tests check the fake's recorders, not private state."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Test streams with <code>await expectLater(stream, emitsInOrder([…, emitsDone]))</code>, and errors with <code>emitsError</code> or <code>throwsA</code>.</li>
+        <li>A passing test only means something if its assertions ran: make each new test fail once.</li>
+        <li>Pass dependencies in through the constructor, behind an interface, so tests can use a fake.</li>
+        <li>Fakes model behaviour (streams, failures, cancellation); mocks check interactions.</li>
+        <li>Set a short <code>timeout</code> when a test hangs: something never completes.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/exception-picker.js"></script>
+</body>
+</html>

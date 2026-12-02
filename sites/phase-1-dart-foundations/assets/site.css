@@ -171,6 +171,7 @@ button.us-gap:hover::after, button.us-gap:focus-visible::after { content: ""; po
 /* exception-picker (M07) */
 .ep-head { display: flex; justify-content: space-between; font-size: .85rem; }
 .ep-scenario { font-size: 1.05rem; margin: .5rem 0 .8rem; }
+.ep-scenario pre { font-size: .9rem; margin: .5rem 0 0; }
 .ep-options { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
 .ep-opt { font-family: var(--mono); }
 .ep-opt:disabled { opacity: 1; cursor: default; }
