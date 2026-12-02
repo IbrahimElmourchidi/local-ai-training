@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One codebase, many platforms: conditional imports · Phase 1</title>
+<meta name="description" content="Conditional imports and exports, why dart.library.js_interop is the right web check, and when a runtime check like kIsWeb is enough.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="06-conditional-imports">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">One codebase, many platforms: conditional imports</h1>
+      <p class="subtitle">How one package ships native code and web code without either breaking the other.</p>
+      <p data-module-meta><span>Prerequisites: <a href="04-modern-types.html">Modern Dart types</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>The package runs the model through C code on Android, iOS and desktop, and through <a class="term" href="../glossary.html#term-wasm">WebAssembly</a> in the browser. Its native engine imports <code>dart:ffi</code>, which <strong>can't be compiled for the web at all</strong>. Yet a Flutter app that uses the package builds for both. The trick is a <a class="term" href="../glossary.html#term-conditional-import">conditional import</a>: one line that picks a different file for each kind of platform when the app is compiled.</p>
+    </section>
+
+    <h2 id="libraries">Not every Dart library exists everywhere</h2>
+    <p>Dart code is compiled in different ways. On Android, iOS and desktop it runs on the <strong>Dart VM</strong> (in release builds, as native machine code). For the web it's compiled to JavaScript (by <em>dart2js</em>) or to WebAssembly (by <em>dart2wasm</em>). Some core libraries only make sense in one of these worlds:</p>
+    <table>
+      <thead><tr><th>Library</th><th>Native (VM)</th><th>Web</th><th>What it's for</th></tr></thead>
+      <tbody>
+        <tr><td><code>dart:ffi</code></td><td>yes</td><td><strong>compile error</strong></td><td>calling C code (Phase 3)</td></tr>
+        <tr><td><code>dart:io</code></td><td>yes</td><td>compiles, but calls throw <code>UnsupportedError</code></td><td>files, processes, <code>Platform</code></td></tr>
+        <tr><td><code>dart:isolate</code></td><td>yes</td><td>compiles, but starting an isolate throws</td><td>isolates (module 03)</td></tr>
+        <tr><td><code>dart:js_interop</code></td><td><strong>compile error</strong></td><td>yes</td><td>calling JavaScript (Phase 5)</td></tr>
+      </tbody>
+    </table>
+    <p>We compiled small programs both ways with Dart 3.14.0 to check this table. The <code>dart:io</code> row surprises many people: the import compiles for the web, but the first call to something like <code>Platform.operatingSystem</code> throws at runtime (<code>dart:isolate</code> behaves the same: <code>Isolate.run</code> throws <code>Unsupported operation: new RawReceivePort</code>). <code>dart:ffi</code> is stricter: the build stops.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: from "breaks on web" to "works everywhere"</h2>
+      <p class="lead">Every output below is real: <code>dart run</code> on Linux, or <code>dart compile js</code> / <code>dart compile wasm</code> and running the result, with Dart 3.14.0.</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{"file": "bin/main.dart", "code": "import &#39;dart:io&#39; show Platform;\n\nString currentPlatformName() =&gt; Platform.operatingSystem;\n\nvoid main() =&gt; print(&#39;Running on: ${currentPlatformName()}&#39;);", "hl": "1,3", "label": "dart run (Linux)", "out": "Running on: linux", "kind": "run"}'>A plain program that asks <code>dart:io</code> for the operating system. On Linux it works.</li>
+          <li data-state='{"file": "bin/main.dart", "code": "import &#39;dart:io&#39; show Platform;\n\nString currentPlatformName() =&gt; Platform.operatingSystem;\n\nvoid main() =&gt; print(&#39;Running on: ${currentPlatformName()}&#39;);", "hl": "3", "label": "dart compile js, then run", "out": "Unsupported operation: Platform._operatingSystem", "kind": "error"}'>The same file compiled to JavaScript. It <strong>compiles</strong>: the web has a <code>dart:io</code> whose platform calls just throw. The error only appears when the line runs.</li>
+          <li data-state='{"file": "bin/ffi_abi.dart", "code": "import &#39;dart:ffi&#39; show Abi;\n\nString currentAbi() =&gt; Abi.current().toString();\n\nvoid main() =&gt; print(&#39;ABI: ${currentAbi()}&#39;);", "hl": "1", "label": "dart compile wasm", "out": "bin/ffi_abi.dart:1:8: Error: Dart library &#39;dart:ffi&#39; is not available on this platform.\nbin/ffi_abi.dart:1:1: Error: &#39;dart:ffi&#39; can&#39;t be imported when compiling to Wasm.", "kind": "error"}'>Now a file that imports <code>dart:ffi</code>, like the package's native engine. For the web, the build itself stops. (dart2js says: <code>Dart library 'dart:ffi' is not available on this platform.</code>)</li>
+          <li data-state='{"file": "lib/ (three files)", "code": "// lib/platform_name.dart\nexport &#39;src/platform_name_io.dart&#39;\n    if (dart.library.js_interop) &#39;src/platform_name_web.dart&#39;;\n\n// lib/src/platform_name_io.dart\nimport &#39;dart:io&#39; show Platform;\nString currentPlatformName() =&gt; Platform.operatingSystem;\n\n// lib/src/platform_name_web.dart\nString currentPlatformName() =&gt; &#39;web&#39;;", "hl": "2-3", "label": "dart run, then dart compile js + node", "out": "Running on: linux\nRunning on: web", "kind": "ok"}'>The fix: put each version in its own file, and let a conditional <strong>export</strong> choose. On Linux the <code>io</code> file is used; for the web, the <code>web</code> file, and the <code>io</code> file is not compiled at all.</li>
+          <li data-state='{"file": "lib/src/platform_name_web.dart", "code": "// lib/src/platform_name_web.dart  (renamed by mistake)\nString platformName() =&gt; &#39;web&#39;;", "hl": "2", "label": "dart analyze, then dart compile js", "out": "$ dart analyze\nNo issues found!\n\n$ dart compile js bin/main.dart\nbin/main.dart:3:37:\nError: Method not found: &#39;currentPlatformName&#39;.", "kind": "error"}'>The trap: someone renames the web function. <code>dart analyze</code> on Linux follows the default file and finds nothing wrong. Only the web build notices.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="syntax">The syntax</h2>
+<pre data-lang="dart"><code>import 'engine_native.dart'
+    if (dart.library.js_interop) 'engine_web.dart';</code></pre>
+    <p>Read it as: "use <code>engine_native.dart</code>, unless the <code>dart:js_interop</code> library is available, in which case use <code>engine_web.dart</code>". The condition is checked by the <strong>compiler</strong>, so only one of the two files is part of the program. The other is never compiled, which is exactly why <code>engine_native.dart</code> may import <code>dart:ffi</code>.</p>
+    <ul>
+      <li>The first file is the default. You can list several <code>if (…)</code> clauses; the first one that is true wins.</li>
+      <li><code>export … if (…)</code> works the same way, so a public file can re-export the right implementation (that's what the exercise does).</li>
+      <li>All the files must offer the same names with the same types, because your code is written against them. Nothing checks this for you; see the mistakes below.</li>
+    </ul>
+    <p>A common layout uses a third file, a <strong>stub</strong>, as the default. It has the same functions but they only throw, and each real platform has its own <code>if</code>:</p>
+<pre data-lang="dart"><code>import 'platform_name_stub.dart'
+    if (dart.library.io) 'platform_name_io.dart'
+    if (dart.library.js_interop) 'platform_name_web.dart';</code></pre>
+    <p>The package uses the shorter two-file form: the native file is the default and the web file replaces it.</p>
+
+    <h2 id="which-flag">Why <code>dart.library.js_interop</code>, not <code>dart.library.html</code></h2>
+    <p>Older code and many tutorials test <code>dart.library.html</code> to mean "on the web". That used to work, but <code>dart:html</code> doesn't exist under dart2wasm. We printed the three flags on each compiler:</p>
+    <table>
+      <thead><tr><th>Compiled by</th><th><code>dart.library.js_interop</code></th><th><code>dart.library.html</code></th><th><code>dart.library.io</code></th></tr></thead>
+      <tbody>
+        <tr><td>Dart VM (Android, iOS, desktop)</td><td>false</td><td>false</td><td>true</td></tr>
+        <tr><td>dart2js (web, JavaScript)</td><td>true</td><td>true</td><td>false</td></tr>
+        <tr><td>dart2wasm (web, WebAssembly)</td><td>true</td><td><strong>false</strong></td><td>false</td></tr>
+      </tbody>
+    </table>
+    <p>So with the old check, a WebAssembly build picks the <em>native</em> file and fails on <code>dart:ffi</code>. <code>dart.library.js_interop</code> is the one flag that is true on both web compilers and false on the VM. Flutter's own <code>kIsWeb</code> constant is defined from the same flag: <code>const bool kIsWeb = bool.fromEnvironment('dart.library.js_interop');</code> (in <code>flutter/foundation</code>).</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: pick a target</h2>
+      <p class="lead">These are the package's four conditional imports. Pick a build target and see which file of each pair is compiled in. Then switch the condition to the old <code>dart.library.html</code> and pick WebAssembly. (A simulation: the flag values and the error message come from real builds.)</p>
+      <div data-widget="platform-picker"></div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: conditional import vs runtime check</h2>
+      <div class="compare-grid">
+        <div>
+          <h3 id="compare-import">Conditional import</h3>
+<pre data-lang="dart"><code>import 'engine_native.dart'
+    if (dart.library.js_interop) 'engine_web.dart';</code></pre>
+          <ul>
+            <li>Decided when the app is <strong>compiled</strong>.</li>
+            <li>The other file is never compiled, so it may use libraries that don't exist on this platform (<code>dart:ffi</code>).</li>
+            <li>Use it to separate <strong>web from native</strong>.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 id="compare-runtime">Runtime check</h3>
+<pre data-lang="dart"><code>if (kIsWeb) return 'web';
+if (Platform.isAndroid) return 'android';
+return Platform.operatingSystem;</code></pre>
+          <ul>
+            <li>Decided while the app <strong>runs</strong>.</li>
+            <li>Both branches must compile on every platform you build for.</li>
+            <li>Use it to choose between native platforms (Android vs iOS), or for small differences in Flutter code.</li>
+          </ul>
+        </div>
+      </div>
+      <p>The order of a runtime check matters. Put <code>kIsWeb</code> first: on the web, <code>Platform.isAndroid</code> compiles but throws <code>Unsupported operation: Platform._operatingSystem</code> when it runs. We tried both orders compiled to JavaScript; only <code>kIsWeb</code>-first worked.</p>
+      <p>The package uses both: conditional imports split web from native, and inside the native file <code>device_inspector_impl.dart</code>, <code>if (Platform.isAndroid)</code> picks between the Android and Apple code at runtime.</p>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The engine import, with the comment that records why the flag matters:</p>
+<pre data-lang="dart" data-file="lib/src/engine/bitnet_engine.dart" data-hl="7-8"><code>// Guard on dart.library.js_interop, NOT dart.library.html: `dart:html` does not
+// exist under dart2wasm, so an html-based guard selects engine_native.dart for
+// `flutter build web --wasm` and the build dies with "'dart:ffi' can't be
+// imported when compiling to Wasm". `dart:js_interop` is the only library
+// present on both dart2js and dart2wasm and absent on the VM, so it is the one
+// correct discriminator for "is this a web target".
+import 'engine_native.dart'
+    if (dart.library.js_interop) 'engine_web.dart';</code></pre>
+      <p>The two files behind <code>DeviceProfile</code> offer the same function with the same record type (module 04), one through <code>dart:io</code> and <code>dart:ffi</code>, one through the browser:</p>
+<pre data-lang="dart" data-file="lib/src/device/platform_info_impl.dart" data-hl="1-2,10"><code>import 'dart:ffi' show Abi;
+import 'dart:io' show Platform;
+
+/// Native platform detection via `dart:io` + `dart:ffi`.
+///
+/// The companion web implementation lives in `platform_info_web.dart`; the two
+/// are swapped by the conditional import in `device_profile.dart` so that
+/// neither `dart:ffi` nor `dart:io` is referenced when compiling for the web
+/// (both libraries are unavailable there and would fail to compile).
+({String os, int cores, String abi}) detectPlatformInfo() {
+  // …
+  return (
+    os: Platform.operatingSystem,
+    cores: Platform.numberOfProcessors,
+    abi: abi,
+  );
+}</code></pre>
+<pre data-lang="dart" data-file="lib/src/device/platform_info_web.dart" data-hl="1,8"><code>import 'dart:js_interop';
+
+/// Web platform detection.
+///
+/// `dart:io` and `dart:ffi` are unavailable when compiling to JS/WASM, so this
+/// reads the browser's `navigator` instead of `Platform` / `Abi`. Selected over
+/// [platform_info_impl.dart] by the conditional import in `device_profile.dart`.
+({String os, int cores, String abi}) detectPlatformInfo() =&gt; (
+      os: 'web',
+      // navigator.hardwareConcurrency is widely supported; fall back to a
+      // conservative 4 when the browser (or a privacy setting) hides it.
+      cores: _hardwareConcurrency ?? 4,
+      abi: 'wasm',
+    );
+// …</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>Same function name, same record type, two files. <code>device_profile.dart</code> calls <code>detectPlatformInfo()</code> without knowing which one it got.</li>
+        <li>The comment says <code>dart:io</code> "would fail to compile" on the web. Our test shows that's only true for <code>dart:ffi</code>; <code>dart:io</code> compiles and fails when called. Keeping both out of web code is still the right choice.</li>
+        <li>In fact the package's own <code>cache_location_web.dart</code> imports <code>dart:io</code> (for the <code>Directory</code> type) and is compiled for the web without trouble. Its function just throws <code>UnsupportedError('ModelCache is not available on the web')</code>.</li>
+        <li>The web files are short: the heavy work happens in the browser, through <code>dart:js_interop</code> (Phase 5).</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Testing <code>dart.library.html</code> to detect the web. It works with JavaScript, then a WebAssembly build picks the native file and fails.<span class="fix">Use <code>dart.library.js_interop</code>.</span></li>
+        <li>The two files drift apart: you rename a function in the native file and forget the web one. <code>dart analyze</code> on your computer only checks the native side and says "No issues found!"; the web build then fails with <code>Method not found</code>.<span class="fix">Build for the web in CI (<code>flutter build web</code>), or write the shared signature down in an interface both files implement.</span></li>
+        <li>Importing <code>dart:io</code> in code shared by all platforms and calling <code>Platform</code> without checking <code>kIsWeb</code> first. It compiles, then throws on the web.<span class="fix">Check <code>kIsWeb</code> before any <code>Platform</code> call, or move the code behind a conditional import.</span></li>
+        <li>Using a conditional import to tell Android from iOS. The conditions only see which libraries exist, and both have the same ones.<span class="fix">Use a runtime check (<code>Platform.isAndroid</code>) for differences between native platforms.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Create a small package <code>platform_name</code> with one public function, <code>String currentPlatformName()</code>. On native platforms it returns <code>Platform.operatingSystem</code>; on the web it returns <code>'web'</code>. Use a conditional <strong>export</strong> in <code>lib/platform_name.dart</code>, and put the two implementations in <code>lib/src/</code>. Run it with <code>dart run</code>, then with <code>dart compile js bin/main.dart -o out.js</code> and <code>node out.js</code> (or load <code>out.js</code> in a web page).</p>
+      <details class="reveal"><summary>Hint 1</summary><p><code>dart create -t package platform_name</code> gives you the folders. The export line looks like the import line, with <code>export</code> instead of <code>import</code>.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>The web file needs no imports at all: <code>String currentPlatformName() =&gt; 'web';</code></p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="lib/platform_name.dart"><code>export 'src/platform_name_io.dart'
+    if (dart.library.js_interop) 'src/platform_name_web.dart';</code></pre>
+<pre data-lang="dart" data-file="lib/src/platform_name_io.dart"><code>import 'dart:io' show Platform;
+
+String currentPlatformName() =&gt; Platform.operatingSystem;</code></pre>
+<pre data-lang="dart" data-file="lib/src/platform_name_web.dart"><code>String currentPlatformName() =&gt; 'web';</code></pre>
+<pre data-lang="dart" data-file="bin/main.dart"><code>import 'package:platform_name/platform_name.dart';
+
+void main() =&gt; print('Running on: ${currentPlatformName()}');</code></pre>
+<pre data-lang="text"><code>$ dart run bin/main.dart
+Running on: linux
+$ dart compile js bin/main.dart -o out.js &amp;&amp; node out.js
+Running on: web</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux and Node 24. The compiled <code>out.js</code> doesn't contain the word <code>Platform</code> at all: the native file was never compiled.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"A file that is compiled for the web contains <code>import 'dart:ffi';</code>. What happens?",
+  "options":[
+   {"t":"It compiles, and FFI calls throw at runtime","why":"That's what happens with <code>dart:io</code>. <code>dart:ffi</code> is stricter."},
+   {"t":"The build fails","ok":true,"why":"dart2wasm: \"'dart:ffi' can't be imported when compiling to Wasm\"; dart2js: \"Dart library 'dart:ffi' is not available on this platform\"."},
+   {"t":"Flutter swaps in a web version of <code>dart:ffi</code> automatically","why":"There is no web <code>dart:ffi</code>. Swapping files is your job, with a conditional import."}]},
+ {"q":"Shared code calls <code>Platform.isAndroid</code> (from <code>dart:io</code>) without any check. What happens in a web build?",
+  "options":[
+   {"t":"The build fails because <code>dart:io</code> can't be imported","why":"We compiled it: the import is accepted on both web compilers."},
+   {"t":"It returns <code>false</code>","why":"It doesn't get that far: reading the operating system isn't supported on the web."},
+   {"t":"It compiles, then throws <code>Unsupported operation</code> when that line runs","ok":true,"why":"<code>dart:io</code> exists on the web, but its platform calls throw. Check <code>kIsWeb</code> first."}]},
+ {"q":"Why does the package test <code>dart.library.js_interop</code> instead of <code>dart.library.html</code>?",
+  "options":[
+   {"t":"<code>dart:html</code> doesn't exist under dart2wasm, so the WebAssembly build would pick the native file","ok":true,"why":"And the native file imports <code>dart:ffi</code>, so the build dies. <code>js_interop</code> is true on both web compilers."},
+   {"t":"<code>dart.library.html</code> is true on Android","why":"It's false on the VM; the problem is on the web side."},
+   {"t":"<code>js_interop</code> is faster to check","why":"Both are checked once, at compile time. Speed isn't the reason."}]},
+ {"q":"You need different code on Android and iOS. What do you use?",
+  "options":[
+   {"t":"A conditional import with <code>dart.library.android</code>","why":"There's no such flag. Conditions only test which libraries exist, and Android and iOS have the same ones."},
+   {"t":"A runtime check such as <code>Platform.isAndroid</code>","ok":true,"why":"Like the package's <code>device_inspector_impl.dart</code>. Both branches compile on every native platform."},
+   {"t":"Two separate packages","why":"Possible, but heavy. A runtime check is the normal tool."}]},
+ {"q":"Your native file has <code>currentPlatformName()</code>, but the web file calls it <code>platformName()</code>. What does <code>dart analyze</code> say on your Linux machine?",
+  "options":[
+   {"t":"An error in the web file","why":"The analyzer follows the default branch, so it only checks the native file here."},
+   {"t":"A warning that the files don't match","why":"Nothing compares the two files for you."},
+   {"t":"\"No issues found!\", and the web build later fails with <code>Method not found</code>","ok":true,"why":"We reproduced it. Build for every target in CI to catch this."}]},
+ {"q":"How is Flutter's <code>kIsWeb</code> defined?",
+  "options":[
+   {"t":"<code>bool.fromEnvironment('dart.library.js_interop')</code>","ok":true,"why":"The same flag the package's conditional imports use, so the two always agree."},
+   {"t":"It reads the browser's user agent at runtime","why":"It's a compile-time constant; no browser call is involved."},
+   {"t":"<code>!Platform.isAndroid &amp;&amp; !Platform.isIOS</code>","why":"That would throw on the web, and be true on desktop."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li><code>dart:ffi</code> doesn't compile for the web; <code>dart:io</code> and <code>dart:isolate</code> compile there, but their calls throw.</li>
+        <li>A conditional import or export picks a file at compile time; the other file is never compiled.</li>
+        <li>Test <code>dart.library.js_interop</code> for "web": it's true on dart2js and dart2wasm. <code>dart.library.html</code> is false on dart2wasm.</li>
+        <li>Use conditional imports to split web from native, and runtime checks (<code>kIsWeb</code> first, then <code>Platform.isX</code>) for smaller differences.</li>
+        <li>Nothing checks that both files match. Build every target to find out.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/platform-picker.js"></script>
+</body>
+</html>

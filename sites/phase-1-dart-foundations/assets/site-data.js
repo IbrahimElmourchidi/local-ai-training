@@ -20,7 +20,7 @@ window.SITE = {
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75 },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45 },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50 },
-    { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40, soon: true },
+    { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40 },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35, soon: true },
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45, soon: true },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60, soon: true }
@@ -58,7 +58,10 @@ window.SITE = {
     { id: "code-unit", term: "Code unit", def: "One 16-bit piece of a Dart String (UTF-16). String.length counts code units; an emoji is usually two." },
     { id: "rune", term: "Rune", def: "Dart's name for a Unicode code point: one number per Unicode symbol. String.runes lists them." },
     { id: "grapheme", term: "Grapheme cluster", def: "What a person sees as one character, which can be several runes (for example a family emoji). Counted with the characters package." },
-    { id: "replacement-char", term: "Replacement character (U+FFFD)", def: "The symbol � that a decoder inserts for bytes that aren't valid UTF-8, when told to allow malformed input." }
+    { id: "replacement-char", term: "Replacement character (U+FFFD)", def: "The symbol � that a decoder inserts for bytes that aren't valid UTF-8, when told to allow malformed input." },
+    { id: "conditional-import", term: "Conditional import", def: "An import (or export) that names a different file depending on which Dart libraries exist when the app is compiled, e.g. import 'a.dart' if (dart.library.js_interop) 'b.dart'; Only the chosen file is compiled." },
+    { id: "dart2wasm", term: "dart2js / dart2wasm", def: "The two compilers that turn Dart into web code: dart2js produces JavaScript, dart2wasm produces WebAssembly. Native apps use the Dart VM instead." },
+    { id: "kisweb", term: "kIsWeb", def: "A Flutter constant that is true when the app was compiled for the web. Defined as bool.fromEnvironment('dart.library.js_interop')." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -96,6 +99,11 @@ window.SITE = {
     { title: "M05 · Why a token can be half a character", url: "learn/05-bytes-utf8.html#split", text: "FormatException Unfinished UTF-8 octet sequence allowMalformed replacement" },
     { title: "M05 · Streaming UTF-8 decoding", url: "learn/05-bytes-utf8.html#streaming", text: "Utf8Decoder startChunkedConversion utf8.decoder transform" },
     { title: "M05 · Cut the bytes (try it)", url: "learn/05-bytes-utf8.html#try", text: "utf8 splitter emoji arabic token pieces" },
-    { title: "M05 · Utf8StreamDecoder in the package", url: "learn/05-bytes-utf8.html#package", text: "Utf8StreamDecoder flush pending bitnet_engine.dart" }
+    { title: "M05 · Utf8StreamDecoder in the package", url: "learn/05-bytes-utf8.html#package", text: "Utf8StreamDecoder flush pending bitnet_engine.dart" },
+    { title: "M06 · Which Dart libraries exist on the web", url: "learn/06-conditional-imports.html#libraries", text: "dart:ffi dart:io dart:isolate dart:js_interop web compile error UnsupportedError" },
+    { title: "M06 · Conditional import syntax", url: "learn/06-conditional-imports.html#syntax", text: "conditional import export if dart.library stub" },
+    { title: "M06 · dart.library.js_interop vs dart.library.html", url: "learn/06-conditional-imports.html#which-flag", text: "dart2wasm dart2js html js_interop kIsWeb flag" },
+    { title: "M06 · Pick a build target (try it)", url: "learn/06-conditional-imports.html#try", text: "platform picker android ios linux web wasm" },
+    { title: "M06 · Conditional import vs runtime check", url: "learn/06-conditional-imports.html#compare", text: "kIsWeb Platform.isAndroid runtime compile time" }
   ]
 };

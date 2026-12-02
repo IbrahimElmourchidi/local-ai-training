@@ -36,6 +36,10 @@
       <dd>One 16-bit piece of a Dart String (UTF-16). String.length counts code units; an emoji is usually two.</dd>
       <dt id="term-completer">Completer</dt>
       <dd>A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures.</dd>
+      <dt id="term-conditional-import">Conditional import</dt>
+      <dd>An import (or export) that names a different file depending on which Dart libraries exist when the app is compiled, e.g. import 'a.dart' if (dart.library.js_interop) 'b.dart'; Only the chosen file is compiled.</dd>
+      <dt id="term-dart2wasm">dart2js / dart2wasm</dt>
+      <dd>The two compilers that turn Dart into web code: dart2js produces JavaScript, dart2wasm produces WebAssembly. Native apps use the Dart VM instead.</dd>
       <dt id="term-ffi">dart:ffi</dt>
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
       <dt id="term-event-loop">Event loop</dt>
@@ -52,6 +56,8 @@
       <dd>A Dart worker with its own memory and its own event loop. Isolates can't see each other's variables; they talk by sending messages.</dd>
       <dt id="term-jank">Jank</dt>
       <dd>Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second).</dd>
+      <dt id="term-kisweb">kIsWeb</dt>
+      <dd>A Flutter constant that is true when the app was compiled for the web. Defined as bool.fromEnvironment('dart.library.js_interop').</dd>
       <dt id="term-llama-cpp">llama.cpp</dt>
       <dd>An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it.</dd>
       <dt id="term-main-isolate">Main isolate</dt>
