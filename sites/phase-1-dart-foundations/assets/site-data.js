@@ -15,7 +15,7 @@ window.SITE = {
   soon: ["playground", "cheatsheet", "capstone", "resources", "level-quiz"],
   modules: [
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
-    { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45, soon: true },
+    { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45 },
     { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60, soon: true },
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75, soon: true },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45, soon: true },
@@ -35,7 +35,12 @@ window.SITE = {
     { id: "sdk", term: "SDK", def: "Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK." },
     { id: "stream", term: "Stream", def: "A sequence of values that arrive over time, one by one, usually followed by a done event." },
     { id: "token", term: "Token", def: "A small piece of text (a word, part of a word, or a symbol). A language model reads and produces text one token at a time." },
-    { id: "wasm", term: "WebAssembly (WASM)", def: "A compact binary format that browsers run at near-native speed. C and C++ code can be compiled to it." }
+    { id: "wasm", term: "WebAssembly (WASM)", def: "A compact binary format that browsers run at near-native speed. C and C++ code can be compiled to it." },
+    { id: "future", term: "Future", def: "An object for one value (or error) that will be available later. An async function returns one; await waits for it." },
+    { id: "event-loop", term: "Event loop", def: "The loop that runs Dart code: it takes one piece of work from a queue (microtasks first, then events such as timers, I/O and taps), runs it to the end, then takes the next." },
+    { id: "microtask", term: "Microtask", def: "A small job on the microtask queue. The event loop runs every waiting microtask before it takes the next event." },
+    { id: "completer", term: "Completer", def: "A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures." },
+    { id: "jank", term: "Jank", def: "Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second)." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -43,6 +48,13 @@ window.SITE = {
     { title: "M00 · The map: from a tap to the CPU", url: "learn/00-welcome.html#layers", text: "layers session engine isolate ffi c bridge llama.cpp cpu web worker wasm" },
     { title: "M00 · Where each phase fits", url: "learn/00-welcome.html#phases", text: "phases overview course plan" },
     { title: "M00 · How to use this site", url: "learn/00-welcome.html#this-site", text: "notes progress search glossary simulation" },
-    { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" }
+    { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" },
+    { title: "M01 · The event loop", url: "learn/01-futures.html#event-loop", text: "single thread one at a time event loop" },
+    { title: "M01 · async and await", url: "learn/01-futures.html#async-await", text: "async function returns future await runs until first await" },
+    { title: "M01 · Microtask queue vs event queue", url: "learn/01-futures.html#queues", text: "scheduleMicrotask timer order print order" },
+    { title: "M01 · Errors in async code", url: "learn/01-futures.html#errors", text: "try catch await unhandled exception unawaited" },
+    { title: "M01 · Future.wait and timeout", url: "learn/01-futures.html#several", text: "Future.wait parallel timeout TimeoutException" },
+    { title: "M01 · Completer", url: "learn/01-futures.html#completer", text: "Completer callback to future complete completeError" },
+    { title: "M01 · Heavy work blocks the UI", url: "learn/01-futures.html#blocking", text: "jank frame 16 ms busy loop isolate" }
   ]
 };

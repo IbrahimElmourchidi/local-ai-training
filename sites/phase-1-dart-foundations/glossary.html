@@ -24,12 +24,22 @@
     <h1 id="top">Glossary</h1>
     <p class="lead">Every term used in Phase 1, A to Z. The list grows as modules are added.</p>
     <dl class="glossary">
+      <dt id="term-completer">Completer</dt>
+      <dd>A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures.</dd>
       <dt id="term-ffi">dart:ffi</dt>
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
+      <dt id="term-event-loop">Event loop</dt>
+      <dd>The loop that runs Dart code: it takes one piece of work from a queue (microtasks first, then events such as timers, I/O and taps), runs it to the end, then takes the next.</dd>
+      <dt id="term-future">Future</dt>
+      <dd>An object for one value (or error) that will be available later. An async function returns one; await waits for it.</dd>
       <dt id="term-isolate">Isolate</dt>
       <dd>A Dart worker with its own memory and its own event loop. Isolates can't see each other's variables; they talk by sending messages.</dd>
+      <dt id="term-jank">Jank</dt>
+      <dd>Visible stutter in an app's UI, caused by frames that took too long to build (about 16 ms each at 60 frames per second).</dd>
       <dt id="term-llama-cpp">llama.cpp</dt>
       <dd>An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it.</dd>
+      <dt id="term-microtask">Microtask</dt>
+      <dd>A small job on the microtask queue. The event loop runs every waiting microtask before it takes the next event.</dd>
       <dt id="term-package">Package</dt>
       <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
       <dt id="term-plugin">Plugin</dt>

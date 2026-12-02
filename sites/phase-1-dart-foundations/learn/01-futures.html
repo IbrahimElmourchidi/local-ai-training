@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Futures &amp; async/await · Phase 1</title>
+<meta name="description" content="How Dart waits without blocking: the event loop, the two queues, Future, async/await, errors, Future.wait, timeouts and Completer.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="01-futures">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Futures &amp; async/await</h1>
+      <p class="subtitle">One thread, many waits: the event loop.</p>
+      <p data-module-meta><span>Prerequisites: <a href="00-welcome.html">Welcome &amp; the map of the package</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Before the package can answer anything, it downloads a model file of about a gigabyte, checks its SHA-256 hash and loads it. Each of those steps takes seconds or minutes. If your code simply stopped and waited, the app would freeze. In Dart, slow work returns a <a class="term" href="../glossary.html#term-future">Future</a> instead, and <code>ModelCache.ensureModel</code>, which does the download, is built from them.</p>
+    </section>
+
+    <h2 id="event-loop">One thread, one loop</h2>
+    <p>Your Dart code runs on one thread. That thread runs an <a class="term" href="../glossary.html#term-event-loop">event loop</a>: it takes one piece of work from a queue, runs it to the end, then takes the next. The Dart docs put it this way: "the event loop processes events in the order they're queued, one at a time."</p>
+    <p>A piece of work can be a tap, a timer that fired, data that arrived from the network, or drawing the next frame of your UI. While one piece of work runs, nothing else does. That's the single most important fact in this module.</p>
+    <aside class="callout note">
+      <span class="callout-title">One loop per isolate</span>
+      <p>Strictly, each <a class="term" href="../glossary.html#term-isolate">isolate</a> has its own thread and its own event loop. Until module 03 you only use one, the main isolate.</p>
+    </aside>
+
+    <h2 id="future">A Future is a value that arrives later</h2>
+    <p>A <code>Future&lt;T&gt;</code> is a promise of one value of type <code>T</code>, or an error, at some later time. When the value arrives, the future <em>completes</em>. You don't block while you wait; you say what should happen once it completes.</p>
+<pre data-lang="dart"><code>Future&lt;String&gt; fetchName() =&gt;
+    Future.delayed(const Duration(milliseconds: 50), () =&gt; 'BitNet');</code></pre>
+    <p><code>Future.delayed</code> makes a future that completes after a delay. It stands in for any slow operation: a download, a file read, a database query.</p>
+
+    <h2 id="async-await"><code>async</code> and <code>await</code></h2>
+    <p>Mark a function <code>async</code> and it always returns a future. Inside it, <code>await</code> pauses <em>this function</em> until a future completes, then gives you its value. The thread is not paused: the event loop goes on running other work meanwhile.</p>
+<pre data-lang="dart" data-hl="1,10"><code>Future&lt;int&gt; answer() async {
+  print('inside answer');
+  return 42;
+}
+
+Future&lt;void&gt; main() async {
+  print('before');
+  final f = answer();
+  print('after call');
+  print(await f);
+}</code></pre>
+    <p>Output:</p>
+<pre data-lang="text"><code>before
+inside answer
+after call
+42</code></pre>
+    <p>Notice <code>inside answer</code> prints <em>before</em> <code>after call</code>. An <code>async</code> function runs straight away, like any function, "only until it encounters its first <code>await</code> expression" (Dart docs). <code>answer()</code> has no <code>await</code>, so its whole body ran during the call. The value still reaches <code>main</code> through the future.</p>
+
+    <h2 id="queues">Two queues: microtasks first</h2>
+    <p>The event loop has two queues:</p>
+    <ul>
+      <li>The <strong>event queue</strong>: timers (<code>Future.delayed</code>, <code>Future(() { … })</code>), I/O results, taps, frames.</li>
+      <li>The <strong><a class="term" href="../glossary.html#term-microtask">microtask</a> queue</strong>: tiny follow-up jobs, such as the callback of <code>then</code> on a future that has already completed. You can add one with <code>scheduleMicrotask</code>.</li>
+    </ul>
+    <p>The rule: when the current code finishes, the loop empties the <strong>whole</strong> microtask queue, and only then takes the next event. The API docs say microtasks "are guaranteed to run before other asynchronous events (like Timer events, or DOM events)". The walkthrough below steps through one program with every kind.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: predict the print order<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">Before you press Next, guess the order of the six letters. The steps model what the Dart VM does; the final output is the real output of this program on Dart 3.14.0.</p>
+      <div data-stepper="event-loop" data-config='{"code":["import &#39;dart:async&#39;;","","void main() {","  print(&#39;A&#39;);","  Future.delayed(Duration.zero, () =&gt; print(&#39;B&#39;));","  scheduleMicrotask(() =&gt; print(&#39;C&#39;));","  Future(() =&gt; print(&#39;D&#39;));","  Future.value(1).then((_) =&gt; print(&#39;E&#39;));","  print(&#39;F&#39;);","}"]}'>
+        <ol class="steps">
+          <li data-state='{"line":4,"stack":["main"],"micro":[],"events":[],"out":["A"]}'><code>main()</code> starts and prints <code>A</code> straight away. Ordinary code runs top to bottom.</li>
+          <li data-state='{"line":5,"stack":["main"],"micro":[],"events":["timer → B"],"out":["A"]}'><code>Future.delayed</code> sets a timer. Even with a zero delay, its callback goes to the <strong>event queue</strong>. Nothing prints yet.</li>
+          <li data-state='{"line":6,"stack":["main"],"micro":["C"],"events":["timer → B"],"out":["A"]}'><code>scheduleMicrotask</code> puts its callback on the <strong>microtask queue</strong>.</li>
+          <li data-state='{"line":7,"stack":["main"],"micro":["C"],"events":["timer → B","timer → D"],"out":["A"]}'><code>Future(() { … })</code> also runs its callback from a timer, so <code>D</code> joins the event queue, behind <code>B</code>.</li>
+          <li data-state='{"line":8,"stack":["main"],"micro":["C","then → E"],"events":["timer → B","timer → D"],"out":["A"]}'><code>Future.value(1)</code> is already complete, so its <code>then</code> callback is scheduled as a microtask, behind <code>C</code>.</li>
+          <li data-state='{"line":9,"stack":["main"],"micro":["C","then → E"],"events":["timer → B","timer → D"],"out":["A","F"]}'><code>F</code> prints. Everything so far ran without a break, in one piece of work.</li>
+          <li data-state='{"line":0,"stack":[],"micro":["C","then → E"],"events":["timer → B","timer → D"],"out":["A","F"]}'><code>main()</code> returns. The stack is empty, so the event loop takes over. Microtasks come first.</li>
+          <li data-state='{"line":6,"stack":["microtask C"],"micro":["then → E"],"events":["timer → B","timer → D"],"out":["A","F","C"]}'>It runs <code>C</code>.</li>
+          <li data-state='{"line":8,"stack":["then → E"],"micro":[],"events":["timer → B","timer → D"],"out":["A","F","C","E"]}'>Then <code>E</code>. The microtask queue is now empty.</li>
+          <li data-state='{"line":5,"stack":["timer → B"],"micro":[],"events":["timer → D"],"out":["A","F","C","E","B"]}'>Only now does the loop take the first event: the timer for <code>B</code>.</li>
+          <li data-state='{"line":7,"stack":["timer → D"],"micro":[],"events":[],"out":["A","F","C","E","B","D"]}'>Then <code>D</code>. Both queues are empty, so the program ends. Real output: <code>A F C E B D</code>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="errors">Errors in async code</h2>
+    <p>A future can complete with an error instead of a value. With <code>await</code>, that error is thrown at the <code>await</code>, so an ordinary <code>try</code>/<code>catch</code> handles it:</p>
+<pre data-lang="dart" data-hl="7"><code>Future&lt;void&gt; fail() async {
+  throw StateError('disk full');
+}
+
+Future&lt;void&gt; main() async {
+  try {
+    await fail();
+  } catch (e) {
+    print('caught: $e'); // caught: Bad state: disk full
+  }
+}</code></pre>
+    <p>Drop the <code>await</code> and the <code>try</code> no longer helps. <code>fail()</code> returns a future at once, the <code>try</code> block ends with no error, and the error arrives later with nobody listening. The program stops with:</p>
+<pre data-lang="text"><code>Unhandled exception:
+Bad state: disk full</code></pre>
+    <p>A future that nobody awaits is an <em>unawaited</em> future. Sometimes that's what you want, for example starting a log upload you don't care about. Then wrap it in <code>unawaited(…)</code> from <code>dart:async</code> to show it's on purpose. That only marks the intent: it does not catch the error.</p>
+
+    <h2 id="several">Waiting for several futures, and giving up</h2>
+    <p><code>Future.wait</code> starts nothing by itself: the futures in the list are already running. It gives you one future that completes when all of them have, with their values in list order:</p>
+<pre data-lang="dart"><code>Future&lt;int&gt; slow(int v, int ms) =&gt;
+    Future.delayed(Duration(milliseconds: ms), () =&gt; v);
+
+final r = await Future.wait([slow(1, 300), slow(2, 200), slow(3, 100)]);
+print(r); // [1, 2, 3], after about 300 ms, not 600</code></pre>
+    <p>They ran at the same time, so the total is the slowest one, not the sum. If one fails, the combined future fails with the first error (by default after the others finish too).</p>
+    <p>To stop waiting after a while, use <code>.timeout</code>. Without an <code>onTimeout</code> callback, the future then completes with a <code>TimeoutException</code>:</p>
+<pre data-lang="dart"><code>try {
+  await slow(4, 500).timeout(const Duration(milliseconds: 100));
+} on TimeoutException {
+  print('too slow'); // printed
+}</code></pre>
+    <p>The slow operation itself isn't stopped. You only stopped waiting for it.</p>
+
+    <h2 id="completer">Making your own future: <code>Completer</code></h2>
+    <p>Some APIs report results through a callback, not a future. A <a class="term" href="../glossary.html#term-completer"><code>Completer</code></a> turns them into one: you hand out <code>completer.future</code> now, and call <code>completer.complete(value)</code> (or <code>completeError</code>) when the callback fires.</p>
+<pre data-lang="dart"><code>Future&lt;String&gt; waitForReply(void Function(void Function(String)) onReply) {
+  final completer = Completer&lt;String&gt;();
+  onReply((msg) =&gt; completer.complete(msg));
+  return completer.future;
+}</code></pre>
+    <p>The package uses one to wait for its worker isolate to say it's ready (module 03).</p>
+
+    <h2 id="blocking"><code>await</code> doesn't block. Heavy work does.</h2>
+    <p>An <code>await</code> gives the thread back to the event loop. A long computation doesn't: it keeps the thread until it's done, and every timer, tap and frame waits behind it.</p>
+<pre data-lang="dart" data-hl="3,6"><code>Future&lt;void&gt; main() async {
+  final sw = Stopwatch()..start();
+  Future.delayed(const Duration(milliseconds: 100), () =&gt; print('timer fired at ${sw.elapsedMilliseconds} ms'));
+  await Future.delayed(Duration.zero);
+  var x = 0;
+  while (sw.elapsedMilliseconds &lt; 1000) { x++; } // 1 second of busy work
+  print('busy loop done at ${sw.elapsedMilliseconds} ms');
+}</code></pre>
+<pre data-lang="text"><code>busy loop done at 1000 ms
+timer fired at 1002 ms</code></pre>
+    <p>The timer was due at 100 ms but fired at 1002 ms. In a Flutter app, the frames the screen needed during that second would wait the same way. Flutter has about 16 ms to build each frame at 60 frames per second, so even a short computation shows as stutter, called <a class="term" href="../glossary.html#term-jank">jank</a>. Making the function <code>async</code> doesn't fix this. Running the model is exactly this kind of work, which is why the package moves it to another isolate (module 03).</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: predict the output</h2>
+      <p class="lead">Pick a program and click its printed lines in the order you think they appear. The answers are the real output of each program on Dart 3.14.0.</p>
+      <div data-widget="predict-output" data-config='{"puzzles":[
+        {"title":"Microtask vs await","code":"import &#39;dart:async&#39;;\n\nFuture&lt;void&gt; load() async {\n  print(&#39;load: start&#39;);\n  await Future.delayed(Duration.zero);\n  print(&#39;load: end&#39;);\n}\n\nvoid main() {\n  print(&#39;main: start&#39;);\n  load();\n  scheduleMicrotask(() =&gt; print(&#39;microtask&#39;));\n  print(&#39;main: end&#39;);\n}","lines":["microtask","load: end","main: end","load: start","main: start"],"real":["main: start","load: start","main: end","microtask","load: end"],"why":"<code>load()</code> runs until its first <code>await</code>, so <code>load: start</code> comes before <code>main: end</code>. The rest of <code>load</code> waits for a timer (event queue), so the microtask runs first."},
+        {"title":"Microtask inside microtask","code":"import &#39;dart:async&#39;;\n\nvoid main() {\n  Future(() =&gt; print(&#39;event 1&#39;));\n  scheduleMicrotask(() {\n    print(&#39;micro 1&#39;);\n    scheduleMicrotask(() =&gt; print(&#39;micro 2&#39;));\n  });\n  Future(() =&gt; print(&#39;event 2&#39;));\n  print(&#39;sync&#39;);\n}","lines":["event 2","micro 2","sync","event 1","micro 1"],"real":["sync","micro 1","micro 2","event 1","event 2"],"why":"The loop empties the <em>whole</em> microtask queue before the next event, including microtasks added meanwhile. So <code>micro 2</code> beats <code>event 1</code>, even though it was scheduled later."},
+        {"title":"Calling an async function","code":"Future&lt;int&gt; answer() async {\n  print(&#39;inside answer&#39;);\n  return 42;\n}\n\nFuture&lt;void&gt; main() async {\n  print(&#39;before&#39;);\n  final f = answer();\n  print(&#39;after call&#39;);\n  print(await f);\n}","lines":["42","after call","before","inside answer"],"real":["before","inside answer","after call","42"],"why":"An <code>async</code> function runs synchronously until its first <code>await</code>. <code>answer</code> has none, so its print happens during the call. The value only reaches <code>main</code> at <code>await f</code>."}
+      ]}'></div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: <code>then()</code> vs <code>async</code>/<code>await</code></h2>
+      <div class="tabs" data-tabs data-label="then versus await">
+        <div data-tab="then()">
+<pre data-lang="dart"><code>void withThen() {
+  fetchName()
+      .then((name) =&gt; print('hello $name'))
+      .catchError((Object e) =&gt; print('failed: $e'));
+}</code></pre>
+          <p>You pass callbacks. Each step is a new future. Errors go to <code>catchError</code>. Fine for one step; nesting several gets hard to read.</p>
+        </div>
+        <div data-tab="async/await">
+<pre data-lang="dart"><code>Future&lt;void&gt; withAwait() async {
+  try {
+    final name = await fetchName();
+    print('hello $name');
+  } catch (e) {
+    print('failed: $e');
+  }
+}</code></pre>
+          <p>Reads top to bottom like normal code. Errors use ordinary <code>try</code>/<code>catch</code>. This is the usual style in Dart, and in the package.</p>
+        </div>
+        <div data-tab="Side by side">
+          <table>
+            <thead><tr><th></th><th><code>then()</code></th><th><code>await</code></th></tr></thead>
+            <tbody>
+              <tr><td>Result</td><td>Both print <code>hello BitNet</code></td><td>(same)</td></tr>
+              <tr><td>Errors</td><td><code>catchError</code> / <code>onError</code></td><td><code>try</code> / <code>catch</code></td></tr>
+              <tr><td>Several steps</td><td>Chained or nested callbacks</td><td>One line per step</td></tr>
+              <tr><td>Needs an <code>async</code> function?</td><td>No</td><td>Yes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The download entry point returns a future, and shares it between callers so the same file is never downloaded twice at once:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="1,12-15"><code>  static Future&lt;String&gt; ensureModel(
+    BitNetModelInfo model, {
+    required void Function(double progress) onProgress,
+    http.Client? client,
+  }) {
+    // Single flight per file: two engines (or a double-tapped "download"
+    // button) must not both append to the same `.part`. Later callers share
+    // the first call's future; their onProgress is not called.
+    final key = model.ggufFileName;
+    // Block body on purpose: `=&gt; _inFlight.remove(key)` would return this very
+    // future to whenComplete, which then waits on itself forever.
+    return _inFlight[key] ??=
+        _ensureModel(model, onProgress, client).whenComplete(() {
+      _inFlight.remove(key);
+    });
+  }
+
+  static final Map&lt;String, Future&lt;String&gt;&gt; _inFlight = {};</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>A future is an ordinary object: it can be stored in a map and handed to several callers. Everyone who awaits it gets the same path.</li>
+        <li><code>??=</code> starts the real download only if no future for this file exists yet.</li>
+        <li><code>whenComplete</code> runs when the future completes, with a value or an error, a bit like <code>finally</code>. Here it removes the entry so a later call can start fresh.</li>
+      </ol>
+      <p>Checking many files at once uses <code>Future.wait</code>:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="5"><code>  static Future&lt;Map&lt;String, bool&gt;&gt; cachedStatus(
+    Iterable&lt;BitNetModelInfo&gt; models,
+  ) async {
+    final dir = await _cacheDir();
+    final entries = await Future.wait(models.map((m) async {
+      final cached = await File(p.join(dir.path, m.ggufFileName)).exists();
+      return MapEntry(m.id, cached);
+    }));
+    return Map&lt;String, bool&gt;.fromEntries(entries);
+  }</code></pre>
+      <h3 id="package-notice-2">What to notice</h3>
+      <ol class="notice">
+        <li>The <code>async</code> closure inside <code>map</code> returns one future per model, and all of them start at once.</li>
+        <li><code>Future.wait</code> turns the list of futures into one future of a list, in the same order as <code>models</code>.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Calling an async function inside <code>try</code> without <code>await</code>. The <code>catch</code> never runs, and the app reports <code>Unhandled exception</code>.<span class="fix">Write <code>await</code> in front of the call.</span></li>
+        <li>Forgetting <code>await</code> and reading the result anyway. You get <code>Instance of 'Future&lt;String&gt;'</code> printed instead of the value, or a type error.<span class="fix">The lint <code>unawaited_futures</code> flags futures you didn't await.</span></li>
+        <li>Making a heavy function <code>async</code> and expecting the UI to stay smooth. The UI still freezes for as long as the work runs.<span class="fix"><code>async</code> only helps while <em>waiting</em>. Move heavy computation to an isolate (module 03).</span></li>
+        <li>Awaiting independent futures one after another. Three 1-second downloads take 3 seconds.<span class="fix">Start them together and use <code>Future.wait</code>: about 1 second.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>In a new console app (<code>dart create -t console fake_download</code>), write <code>Future&lt;String&gt; fakeDownload(int mb)</code>. It waits 100 ms per megabyte, prints progress after each one, and fails at random about one time in ten. Call it from <code>main</code>; if it fails, print the error and try once more. If the second try also fails, print <code>giving up</code>.</p>
+      <details class="reveal"><summary>Hint 1</summary><p><code>import 'dart:math';</code> then <code>Random().nextInt(10) == 0</code> is true about one time in ten. Throw an <code>Exception('…')</code> when it is.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>A <code>for</code> loop over the attempts with a <code>try</code>/<code>catch</code> inside. <code>return</code> as soon as one attempt succeeds.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/fake_download.dart"><code>import 'dart:math';
+
+final _random = Random();
+
+Future&lt;String&gt; fakeDownload(int mb) async {
+  for (var done = 1; done &lt;= mb; done++) {
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (_random.nextInt(10) == 0) {
+      throw Exception('connection lost at $done MB');
+    }
+    print('downloaded $done / $mb MB');
+  }
+  return 'model.gguf';
+}
+
+Future&lt;void&gt; main() async {
+  for (var attempt = 1; attempt &lt;= 2; attempt++) {
+    try {
+      final file = await fakeDownload(5);
+      print('done: $file');
+      return;
+    } catch (e) {
+      print('attempt $attempt failed: $e');
+    }
+  }
+  print('giving up');
+}</code></pre>
+        <p>A run where both attempts failed:</p>
+<pre data-lang="text"><code>downloaded 1 / 5 MB
+attempt 1 failed: Exception: connection lost at 2 MB
+downloaded 1 / 5 MB
+downloaded 2 / 5 MB
+attempt 2 failed: Exception: connection lost at 3 MB
+giving up</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux (both the success and the failure paths).</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"What does this print?",
+  "code":"void main() {\n  Future(() => print('event'));\n  scheduleMicrotask(() => print('micro'));\n  print('sync');\n}",
+  "options":[
+   {"t":"sync, micro, event","ok":true,"why":"Synchronous code finishes first. Then the loop empties the microtask queue before it takes the next event."},
+   {"t":"event, micro, sync","why":"Nothing scheduled can run while <code>main</code> is still running, so <code>sync</code> comes first."},
+   {"t":"sync, event, micro","why":"Microtasks always run before the next event, even if the event was scheduled earlier."}]},
+ {"q":"Why doesn't the <code>catch</code> run here?",
+  "code":"try {\n  saveFile(); // an async function that throws\n} catch (e) {\n  print('caught');\n}",
+  "options":[
+   {"t":"<code>catch</code> can't catch errors from async functions","why":"It can, if you <code>await</code> the call: the error is then thrown at the <code>await</code>."},
+   {"t":"Without <code>await</code>, the error arrives later, after the <code>try</code> block has finished","ok":true,"why":"<code>saveFile()</code> returns a future at once. The error completes that future later, and nobody handles it."},
+   {"t":"Only <code>on Exception catch</code> works with futures","why":"The form of <code>catch</code> isn't the problem. The missing <code>await</code> is."}]},
+ {"q":"A button handler is marked <code>async</code> and runs a loop that takes 2 seconds of pure computation. What does the user see?",
+  "options":[
+   {"t":"Nothing unusual: <code>async</code> runs it in the background","why":"<code>async</code> doesn't create a thread. The loop runs on the same thread as the UI."},
+   {"t":"The app freezes for about 2 seconds","ok":true,"why":"No frames can be drawn while the loop runs. Only an isolate (module 03) moves computation off the UI thread."},
+   {"t":"The loop is paused at each frame","why":"Dart doesn't interrupt running code. A loop with no <code>await</code> runs to the end."}]},
+ {"q":"Three independent downloads take 1, 2 and 3 seconds. How long does <code>await Future.wait([a(), b(), c()])</code> take?",
+  "options":[
+   {"t":"About 6 seconds","why":"That's awaiting them one after another. Here all three are already running together."},
+   {"t":"About 3 seconds","ok":true,"why":"They overlap, so the total is the slowest one."},
+   {"t":"About 1 second","why":"<code>Future.wait</code> waits for all of them, not the first."}]},
+ {"q":"What does <code>.timeout(const Duration(seconds: 5))</code> do to a download that would take 60 seconds?",
+  "options":[
+   {"t":"Cancels the download after 5 seconds","why":"It doesn't touch the operation. You just stop waiting for it."},
+   {"t":"Makes the awaited future fail with a <code>TimeoutException</code> after 5 seconds","ok":true,"why":"Without <code>onTimeout</code>, the returned future completes with a <code>TimeoutException</code>. The download itself keeps going unless you stop it."},
+   {"t":"Retries the download every 5 seconds","why":"<code>timeout</code> never retries. Write a loop for that, as in the exercise."}]},
+ {"q":"In <code>ModelCache.ensureModel</code>, a second caller asks for the same file while it's downloading. What happens?",
+  "options":[
+   {"t":"A second download starts","why":"That's what the <code>_inFlight</code> map prevents: two downloads would both append to the same <code>.part</code> file."},
+   {"t":"The second call throws an error","why":"It succeeds: it gets the first call's future."},
+   {"t":"It receives the same future as the first call","ok":true,"why":"<code>_inFlight[key] ??= …</code> returns the stored future, so both callers await one download."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Dart runs one piece of work at a time on an event loop. Microtasks all run before the next event.</li>
+        <li>A <code>Future</code> is one value (or error) later. <code>async</code> functions return one and run synchronously until their first <code>await</code>.</li>
+        <li><code>await</code> the future inside <code>try</code>, or its error escapes.</li>
+        <li><code>Future.wait</code> runs work together; <code>.timeout</code> stops waiting, not working; a <code>Completer</code> turns callbacks into a future.</li>
+        <li><code>await</code> gives the thread back; heavy computation doesn't. That needs an isolate.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/event-loop.js"></script>
+<script src="../assets/widgets/predict-output.js"></script>
+</body>
+</html>
