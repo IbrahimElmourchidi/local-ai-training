@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · Phase 1</title>
+<meta name="description" content="Every term used in Phase 1, A to Z.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<!-- Terms A–Z. Keep in step with SITE.glossary in assets/site-data.js
+     (same ids and definitions); new modules add their terms to both. -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/core/core.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-root="./" data-page="glossary">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">Glossary</h1>
+    <p class="lead">Every term used in Phase 1, A to Z. The list grows as modules are added.</p>
+    <dl class="glossary">
+      <dt id="term-ffi">dart:ffi</dt>
+      <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
+      <dt id="term-isolate">Isolate</dt>
+      <dd>A Dart worker with its own memory and its own event loop. Isolates can't see each other's variables; they talk by sending messages.</dd>
+      <dt id="term-llama-cpp">llama.cpp</dt>
+      <dd>An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it.</dd>
+      <dt id="term-package">Package</dt>
+      <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
+      <dt id="term-plugin">Plugin</dt>
+      <dd>A package that also contains platform-specific code (for Android, iOS, Linux, the web …) next to its Dart code.</dd>
+      <dt id="term-sdk">SDK</dt>
+      <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
+      <dt id="term-stream">Stream</dt>
+      <dd>A sequence of values that arrive over time, one by one, usually followed by a done event.</dd>
+      <dt id="term-token">Token</dt>
+      <dd>A small piece of text (a word, part of a word, or a symbol). A language model reads and produces text one token at a time.</dd>
+      <dt id="term-wasm">WebAssembly (WASM)</dt>
+      <dd>A compact binary format that browsers run at near-native speed. C and C++ code can be compiled to it.</dd>
+    </dl>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer></footer>
+
+<script src="assets/site-data.js"></script>
+<script src="assets/core/core.js"></script>
+</body>
+</html>

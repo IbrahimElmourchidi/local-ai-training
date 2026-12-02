@@ -1,7 +1,7 @@
 # HANDOVER — read this first, rewrite it last
 
 _Last updated: 2026-12-02, end of session 03 (design system approved,
-Phase 1 scaffolded)._
+Phase 1 scaffolded, M00 written)._
 
 ## Current state
 
@@ -17,7 +17,10 @@ Phase 1 scaffolded)._
   `SITE.soon`), empty `assets/widgets/`, synced `assets/core/`.
 - **Hub** `sites/index.html` drafted: self-contained, links Phase 1,
   phases 2–7 marked "coming later".
-- No module pages exist yet. Scope: **only Phase 1** until its gate passes.
+- **M00 written** (`learn/00-welcome.html`, widgets `layer-map` and
+  `package-explorer`), waiting for the user's review. `glossary.html`
+  exists (static, D-012; 9 terms). M01–M09 still `soon`.
+- Scope: **only Phase 1** until its gate passes.
 - Preview: `cd sites && python3 -m http.server 8000`, then
   http://localhost:8000/ (hub) and /phase-1-dart-foundations/index.html.
 - Git: remote `origin` (private GitHub), branch `main`. Session 03
@@ -25,18 +28,19 @@ Phase 1 scaffolded)._
 
 ## Next steps (in order)
 
-1. Write `learn/00-welcome.html` by copying `shared/sample-module.html`
-   (path changes listed in its header) and following
-   `curriculum/phase-1-dart-foundations.md` M00 and `templates/`. Read the
-   package files it quotes first. Then **remove its `soon: true`** in
-   `assets/site-data.js`, add its glossary terms and search entries, run
-   `tools/check_links.py`, test in the browser (both themes, 375px), and
-   update the roadmap row.
-2. Continue M01 → M09 in order, same procedure. Verify Dart facts against
-   dart.dev / api.dart.dev and record URLs in the session log.
-3. Then the site pages (playground, glossary, cheat sheet, level quiz,
-   capstone, resources): remove each key from `SITE.soon` when built, and add
-   the home page's "Explore" tiles (model: `shared/sample-home.html`).
+1. Process the user's notes on M00 (if any), then set its roadmap status to
+   `reviewed` when they approve it.
+2. Write M01 → M09 in order. Procedure per module (as done for M00): copy
+   `shared/sample-module.html` (path changes in its header; M00 is a real
+   example), read the package files first, verify Dart facts on dart.dev /
+   api.dart.dev, run the exercise with the local SDK (Dart 3.14.0 at
+   `~/fvm/default/bin`), then **remove its `soon: true`**, add glossary terms
+   to **both** `glossary.html` and `SITE.glossary` (D-012) and search
+   entries, run `tools/check_links.py`, browser-test (both themes, 375px),
+   update the roadmap.
+3. Then the site pages (playground, cheat sheet, level quiz, capstone,
+   resources): remove each key from `SITE.soon` when built, and add the home
+   page's "Explore" tiles (model: `shared/sample-home.html`).
 4. Throughout: process learner notes as they arrive. Phase gate when
    Phase 1 is done.
 
@@ -63,5 +67,7 @@ None (see `feedback/NOTES.md`).
   names) must be checked against official docs when their module is written.
 - Sample-page Dart statements are placeholders; verify against dart.dev
   when writing the real M02.
+- Package README says web "Requires COI headers", but `web/bitnet_worker.js`
+  says a plain worker needs no COOP/COEP. Resolve when writing Phase 5 M06.
 - Reference package snapshot: `0.3.0-beta.1` @ `f18e6d7` (checked again
   2026-12-02, still current).

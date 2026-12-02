@@ -12,9 +12,9 @@ window.SITE = {
   accent: "#4fa3ff",
   packageVersion: "0.3.0-beta.1",
   packageCommit: "f18e6d7",
-  soon: ["playground", "cheatsheet", "glossary", "capstone", "resources", "level-quiz"],
+  soon: ["playground", "cheatsheet", "capstone", "resources", "level-quiz"],
   modules: [
-    { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20, soon: true },
+    { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
     { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45, soon: true },
     { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60, soon: true },
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75, soon: true },
@@ -25,6 +25,24 @@ window.SITE = {
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45, soon: true },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60, soon: true }
   ],
-  glossary: [],
-  search: []
+  /* Keep in step with glossary.html (same ids, same definitions). */
+  glossary: [
+    { id: "ffi", term: "dart:ffi", def: "The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web." },
+    { id: "isolate", term: "Isolate", def: "A Dart worker with its own memory and its own event loop. Isolates can't see each other's variables; they talk by sending messages." },
+    { id: "llama-cpp", term: "llama.cpp", def: "An open-source C/C++ library that runs language models. Microsoft's bitnet.cpp, used by this package, is based on it." },
+    { id: "package", term: "Package", def: "A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files." },
+    { id: "plugin", term: "Plugin", def: "A package that also contains platform-specific code (for Android, iOS, Linux, the web …) next to its Dart code." },
+    { id: "sdk", term: "SDK", def: "Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK." },
+    { id: "stream", term: "Stream", def: "A sequence of values that arrive over time, one by one, usually followed by a done event." },
+    { id: "token", term: "Token", def: "A small piece of text (a word, part of a word, or a symbol). A language model reads and produces text one token at a time." },
+    { id: "wasm", term: "WebAssembly (WASM)", def: "A compact binary format that browsers run at near-native speed. C and C++ code can be compiled to it." }
+  ],
+  search: [
+    { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
+    { title: "M00 · Your first Dart program", url: "learn/00-welcome.html#first-program", text: "dart create -t console dart run bin lib test pubspec.yaml" },
+    { title: "M00 · The map: from a tap to the CPU", url: "learn/00-welcome.html#layers", text: "layers session engine isolate ffi c bridge llama.cpp cpu web worker wasm" },
+    { title: "M00 · Where each phase fits", url: "learn/00-welcome.html#phases", text: "phases overview course plan" },
+    { title: "M00 · How to use this site", url: "learn/00-welcome.html#this-site", text: "notes progress search glossary simulation" },
+    { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" }
+  ]
 };

@@ -750,3 +750,9 @@ a.tile:hover { border-color: var(--accent); }
   .layout.has-sidebar { display: block; }
   body { background: #fff; color: #000; }
 }
+
+/* Glossary page: <dl class="glossary"><dt id="term-x">…</dt><dd>…</dd></dl> */
+.glossary { margin: 1.5rem 0; }
+.glossary dt { font-weight: 650; font-size: 1.05rem; margin-top: 1.1rem; scroll-margin-top: calc(var(--topbar) + 16px); }
+.glossary dt:target { color: var(--accent-ink); }
+.glossary dd { margin: .2rem 0 0; color: var(--text); }

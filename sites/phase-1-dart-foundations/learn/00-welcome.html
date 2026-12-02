@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome &amp; the map of the package · Phase 1</title>
+<meta name="description" content="Set up Dart and Flutter, run your first Dart program, and see every layer of an on-device AI plugin from the tap to the CPU.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="00-welcome">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Welcome &amp; the map of the package</h1>
+      <p class="subtitle">Tools, the layers of the package, and how to use this site.</p>
+      <p data-module-meta><span>Prerequisites: none. You need to know basic Flutter widgets and <code>setState</code>.</span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Over seven phases you'll learn to build and maintain <code>bitnet_flutter_ai</code>, a Flutter <a class="term" href="../glossary.html#term-plugin">plugin</a> that runs a language model on the phone itself, with no server. Its code passes through many layers: Dart, an <a class="term" href="../glossary.html#term-isolate">isolate</a>, C, llama.cpp, the CPU. This module gives you the map of those layers, so every later module has a place to land.</p>
+    </section>
+
+    <h2 id="goal">Where you're heading</h2>
+    <p>Here is everything an app has to write to chat with a model using the package. It comes from the comment at the top of the package's main file:</p>
+<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="3-4,6"><code>import 'package:bitnet_flutter_ai/bitnet_flutter_ai.dart';
+
+final engine = BitNetEngine(model: BitNetCatalog.defaultModel);
+await engine.load(onProgress: (p) =&gt; print('${(p * 100).toInt()}%'));
+final session = BitNetSession(engine: engine);
+await for (final text in session.chat('Explain ternary quantization')) {
+  stdout.write(text);
+}
+await engine.dispose();</code></pre>
+    <p>A handful of short lines. Behind them, the package downloads a model file of about a gigabyte, checks it, starts a background worker, loads C++ code, and runs the model on the CPU. The answer comes back one small piece of text at a time. Each piece is a <a class="term" href="../glossary.html#term-token">token</a>, and the pieces arrive as a <a class="term" href="../glossary.html#term-stream">stream</a>.</p>
+    <p>You don't need to understand these lines yet. By the end of Phase 1 you'll be able to read every one of them, and write a package with the same shape.</p>
+
+    <h2 id="setup">Set up your tools</h2>
+    <p>You need the Flutter SDK. An <a class="term" href="../glossary.html#term-sdk">SDK</a> (software development kit) is the set of tools you build with. The Flutter SDK includes the full Dart SDK, so you don't install Dart separately. Check both versions in a terminal:</p>
+<pre data-lang="bash"><code>flutter --version
+dart --version</code></pre>
+    <p>The <code>dart</code> line prints something like this:</p>
+<pre data-lang="text"><code>Dart SDK version: 3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on "linux_x64"</code></pre>
+    <p>The package needs at least <strong>Dart 3.14</strong> and <strong>Flutter 3.50</strong>, and so does this course. If your versions are older, update Flutter first: <code>flutter upgrade</code>.</p>
+    <p>Then ask Flutter to check your whole setup:</p>
+<pre data-lang="bash"><code>flutter doctor      # a summary, one line per tool
+flutter doctor -v   # the same, with details for each tool</code></pre>
+    <p>Each line shows a mark for one part of your setup: the Flutter SDK, Android tools, Linux desktop tools, connected devices and so on. For Phase 1 you only need Flutter itself to be fine. The Android and Linux lines will matter from Phase 2 on.</p>
+    <aside class="callout tip">
+      <span class="callout-title">Tip</span>
+      <p>Phase 1 is plain Dart. Most examples run in a terminal with <code>dart run</code>, without a phone or an emulator.</p>
+    </aside>
+
+    <h2 id="first-program">Your first Dart program</h2>
+    <p>Create a console app: a Dart program that runs in the terminal.</p>
+<pre data-lang="bash"><code>dart create -t console hello_dart
+cd hello_dart
+dart run</code></pre>
+    <p><code>-t console</code> chooses the template (it's also the default). <code>dart run</code> with no file name runs the package's main program. It prints:</p>
+<pre data-lang="text"><code>Hello world: 42!</code></pre>
+    <p>The command made these files. The same layout appears in every Dart package, <code>bitnet_flutter_ai</code> included:</p>
+    <table>
+      <thead><tr><th>Path</th><th>What it's for</th></tr></thead>
+      <tbody>
+        <tr><td><code>pubspec.yaml</code></td><td>The package's name, the Dart version it needs, and its dependencies.</td></tr>
+        <tr><td><code>bin/hello_dart.dart</code></td><td>The program. Its <code>main()</code> is what <code>dart run</code> starts.</td></tr>
+        <tr><td><code>lib/hello_dart.dart</code></td><td>Library code that other files (and other packages) can import.</td></tr>
+        <tr><td><code>test/hello_dart_test.dart</code></td><td>Tests, run with <code>dart test</code>. Module 09 covers them.</td></tr>
+      </tbody>
+    </table>
+    <p>Open <code>bin/hello_dart.dart</code>:</p>
+<pre data-lang="dart" data-file="bin/hello_dart.dart" data-hl="1"><code>import 'package:hello_dart/hello_dart.dart' as hello_dart;
+
+void main(List&lt;String&gt; arguments) {
+  print('Hello world: ${hello_dart.calculate()}!');
+}</code></pre>
+    <p>The program in <code>bin/</code> imports the library in <code>lib/</code> with a <code>package:</code> import. An app uses <code>bitnet_flutter_ai</code> the same way: <code>import 'package:bitnet_flutter_ai/bitnet_flutter_ai.dart';</code>.</p>
+
+    <h2 id="layers">The map: from a tap to the CPU</h2>
+    <p>When the user sends a message, the request travels down through these layers, and the answer travels back up. Each layer has one job:</p>
+    <ol>
+      <li><strong>Your Flutter app</strong> shows the chat and calls the package.</li>
+      <li><strong><code>BitNetSession</code></strong> keeps the chat history and turns it into one prompt string in the format the model expects.</li>
+      <li><strong><code>BitNetEngine</code></strong> is an interface: the methods every engine has (<code>load</code>, <code>generateTokens</code>, <code>dispose</code> …). There are two engines behind it, one for native platforms and one for the web.</li>
+      <li><strong>The inference isolate.</strong> On Android, iOS and Linux the native engine runs the model on a separate <a class="term" href="../glossary.html#term-isolate">isolate</a>, a Dart worker with its own memory. Your UI keeps drawing while the model works.</li>
+      <li><strong><a class="term" href="../glossary.html#term-ffi"><code>dart:ffi</code></a></strong> lets that isolate call C functions directly.</li>
+      <li><strong>The C bridge</strong> (<code>native/bitnet_bridge.cc</code>) is a small set of C functions, all named <code>bn_…</code>, written for this package.</li>
+      <li><strong><a class="term" href="../glossary.html#term-llama-cpp">llama.cpp</a></strong> loads the model and runs it. The package uses the build that comes with Microsoft's bitnet.cpp, which is based on llama.cpp.</li>
+      <li><strong>The CPU</strong> of the device does the arithmetic.</li>
+    </ol>
+    <p>In a browser, layers 4 to 7 are replaced: the web engine uses <code>dart:js_interop</code> to talk to a Web Worker that runs the same C code compiled to <a class="term" href="../glossary.html#term-wasm">WebAssembly</a>.</p>
+
+    <h3 id="why-layers">Why so many layers?</h3>
+    <ul>
+      <li><strong>The UI must never freeze.</strong> Producing one token is heavy arithmetic. On the main isolate it would stop your app from drawing frames. The worker isolate (or Web Worker) keeps that work away from the UI.</li>
+      <li><strong>One API, two very different engines.</strong> Because <code>BitNetEngine</code> is an interface, the app's code is the same on a phone and in a browser.</li>
+      <li><strong>A small C surface.</strong> llama.cpp has a large C API. The bridge exposes only the few functions the package needs, so the Dart side has less to get wrong. Its header says so: "Thin C ABI over the llama.cpp C API, exposing only what bitnet_flutter_ai needs".</li>
+    </ul>
+
+    <h3 id="phases">Where each phase fits</h3>
+    <table>
+      <thead><tr><th>Phase</th><th>Teaches these layers</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Dart foundations (this site)</td><td>Session and engine API, streams, the isolate, errors, tests</td></tr>
+        <tr><td>2 · Flutter plugins</td><td>How a plugin package is shaped per platform; the model download</td></tr>
+        <tr><td>3 · Native interop</td><td>C and C++, <code>dart:ffi</code>, the C bridge</td></tr>
+        <tr><td>4 · Native builds</td><td>Compiling the bridge and llama.cpp for Android, iOS and Linux</td></tr>
+        <tr><td>5 · Web and WebAssembly</td><td>The whole web path</td></tr>
+        <tr><td>6 · On-device AI</td><td>What llama.cpp does inside: tokens, prefill and decode, sampling</td></tr>
+        <tr><td>7 · Release</td><td>Testing, docs, versioning and publishing all of it</td></tr>
+      </tbody>
+    </table>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: follow one prompt</h2>
+      <p class="lead">Step through one message on its way down to the CPU and back. Simplified: the model download, errors and cancelling are left out.</p>
+      <div data-stepper="layer-map">
+        <ol class="steps">
+          <li data-state='{"on":"app","dir":"down","carry":"\"What is a KV cache?\""}'>The user types a question. The example app calls <code>session.chat(msg)</code> and starts listening to the stream it returns.</li>
+          <li data-state='{"on":"session","dir":"down","carry":"one prompt string"}'><code>BitNetSession</code> adds the question to the chat history and formats the system prompt and history with the model&#39;s chat template. The result is one prompt string, which it passes to <code>engine.generateTokens(prompt)</code>.</li>
+          <li data-state='{"on":"engine","dir":"down","carry":"generateTokens(prompt)"}'><code>BitNetEngine</code> is only an interface. Which engine is behind it was decided when the app was compiled: the native one here, the web one in a browser. Module 06 shows how.</li>
+          <li data-state='{"on":"isolate","dir":"down","carry":"a message with the prompt"}'>The native engine sends the prompt as a message to its inference isolate. From now on the heavy work happens there, and the UI isolate stays free to draw. Module 03 covers isolates.</li>
+          <li data-state='{"on":"ffi","dir":"down","carry":"bn_prompt(...)"}'>Inside the isolate, <code>dart:ffi</code> calls C functions such as <code>bn_prompt</code>. The Dart code for these calls is generated from the C header by a tool called ffigen (Phase 3).</li>
+          <li data-state='{"on":"bridge","dir":"down","carry":"llama.cpp calls"}'>The C bridge turns each <code>bn_…</code> call into calls to llama.cpp&#39;s C API.</li>
+          <li data-state='{"on":"llama","dir":"down","carry":"prompt → tokens → model"}'>llama.cpp splits the prompt into tokens, reads all of them, then predicts the next token. Phase 6 explains how.</li>
+          <li data-state='{"on":"cpu","dir":"down","carry":"matrix arithmetic"}'>All of that is arithmetic on the device&#39;s CPU. No server is involved; once the model file is downloaded, no network is needed either.</li>
+          <li data-state='{"on":"bridge","dir":"up","carry":"one token, as bytes"}'>Each new token comes back up through the bridge as raw bytes, together with how likely the model thought it was.</li>
+          <li data-state='{"on":"isolate","dir":"up","carry":"text piece"}'>In the isolate, the bytes are turned back into text. A token can hold half of a character, so the isolate holds incomplete bytes until the character is whole (module 05). It also watches for the marker that ends the model&#39;s turn.</li>
+          <li data-state='{"on":"engine","dir":"up","carry":"Stream&lt;TokenEvent&gt;"}'>The text arrives on the UI isolate as events on a <code>Stream&lt;TokenEvent&gt;</code>. The session maps them to a <code>Stream&lt;String&gt;</code> (module 02).</li>
+          <li data-state='{"on":"app","dir":"up","carry":"\"A KV cache stores…\""}'>The app&#39;s <code>listen</code> callback appends each piece, and the answer grows on screen. Steps 7 to 12 repeat for every token until the model ends its turn.</li>
+          <li data-state='{"on":"web","dir":"down","carry":"same prompt, other path"}'>In a browser there are no isolates with <code>dart:ffi</code>. The web engine sends the prompt through <code>dart:js_interop</code> to a Web Worker that runs the C code compiled to WebAssembly. Phase 5 covers this path.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: explore the package</h2>
+      <p class="lead">Click a folder of <code>bitnet_flutter_ai</code> to see what it holds and where this course teaches it.</p>
+      <div data-widget="package-explorer"></div>
+    </section>
+
+    <h2 id="this-site">How to use this site</h2>
+    <p>Every module has the same parts, in the same order: why it matters, short concept sections, a guided walkthrough (▶), something to try (&gt;_), the real package code ({ }), common mistakes, an exercise for your own machine, a quiz, and key takeaways.</p>
+    <ul>
+      <li><strong>Simulations.</strong> A browser can't run Dart or a real model. Interactive parts marked <span class="sim-badge">Simulation</span> imitate the real behaviour, and say what they leave out.</li>
+      <li><strong>Notes.</strong> Select any text and press <strong>✎ Note</strong>, or press <kbd>n</kbd>. Write what was unclear, wrong, too easy or too hard. Open <strong>Notes</strong> in the top bar and choose <strong>Copy for chat</strong> to send them. Your notes are how the next modules get better.</li>
+      <li><strong>Progress.</strong> Press <strong>Mark module complete</strong> at the end of a module. Quiz scores are saved too. Both stay in this browser only.</li>
+      <li><strong>Search.</strong> Press <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac).</li>
+      <li><strong>Glossary.</strong> Hover over or focus a dotted term to see its meaning.</li>
+    </ul>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The package's main file is short. Apart from its doc comment, it only lists which files the outside world may use:</p>
+<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="7-8"><code>library;
+
+export 'src/cache/model_cache.dart';
+export 'src/device/device_inspector.dart';
+export 'src/device/device_profile.dart';
+export 'src/diagnostics/bitnet_log.dart';
+export 'src/engine/bitnet_engine.dart'
+    hide TurnStopDetector, Utf8StreamDecoder, kBitNetTurnStopMarkers;
+export 'src/engine/generation_options.dart';
+export 'src/exceptions/bitnet_exception.dart';
+export 'src/model/bitnet_model_info.dart';
+export 'src/rag/asset_knowledge_source.dart';
+export 'src/rag/bitnet_rag.dart';
+export 'src/rag/bm25.dart';
+export 'src/rag/knowledge_source.dart';
+export 'src/rag/text_chunker.dart';
+export 'src/session/bitnet_session.dart';
+export 'src/session/json_shape.dart';</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>Everything lives in <code>lib/src/</code>. This file decides what's public; apps import only this file.</li>
+        <li><code>hide</code> keeps three helpers private even though their file is exported. You'll meet <code>Utf8StreamDecoder</code> in module 05. Module 08 covers designing a package API this way.</li>
+        <li><code>engine_native.dart</code>, <code>engine_web.dart</code> and the <code>ffi/</code> files are not exported at all. Apps never see the isolate or the C calls.</li>
+      </ol>
+      <p>And here is the example app's chat screen using the session. <code>chat()</code> returns a stream of text pieces:</p>
+<pre data-lang="dart" data-file="example/lib/main.dart" data-hl="1-4"><code>_sub = session.chat(msg).listen(
+  (piece) {
+    _streaming.value += piece;
+    WidgetsBinding.instance.addPostFrameCallback((_) =&gt; _followStream());
+  },
+  onDone: () =&gt; finish(_streaming.value),
+  onError: (Object e) =&gt; finish('Error: $e'),
+);</code></pre>
+      <h3 id="package-notice-2">What to notice</h3>
+      <ol class="notice">
+        <li>Each <code>piece</code> is added to the text on screen as soon as it arrives. That's the "answer grows on screen" of the walkthrough's step 12.</li>
+        <li><code>onDone</code> and <code>onError</code> handle the end of the stream. Module 02 explains both.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Running <code>dart run</code> outside the project folder. You see: <code>Found no `pubspec.yaml` file in `…` or parent directories</code>.<span class="fix"><code>cd</code> into the folder that contains <code>pubspec.yaml</code> first.</span></li>
+        <li>Installing a separate Dart SDK next to Flutter. <code>dart --version</code> then shows a different version from the one Flutter uses.<span class="fix">Use the <code>dart</code> that comes with Flutter (it's in Flutter's <code>bin</code> folder) and remove the extra one from your <code>PATH</code>.</span></li>
+        <li>Starting to read the package in <code>lib/src/</code> and getting lost.<span class="fix">Start at <code>lib/bitnet_flutter_ai.dart</code>: it lists what's public. Then open the file of the class you care about.</span></li>
+        <li>Expecting the native path to work in a browser. A <code>flutter build web --wasm</code> build that imports <code>dart:ffi</code> fails with <code>'dart:ffi' can't be imported when compiling to Wasm</code>.<span class="fix">That's why the package has a separate web engine, picked at compile time (module 06).</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <ol>
+        <li>Create a console app called <code>hello_dart</code>, change it to print <code>hello</code>, and run it with <code>dart run</code>.</li>
+        <li>Open your copy of <code>bitnet_flutter_ai</code> and find the file that defines <code>BitNetEngine</code>, and the line number.</li>
+      </ol>
+      <details class="reveal"><summary>Hint 1</summary><p>The program is in <code>bin/hello_dart.dart</code>. Once you remove the call to <code>calculate()</code>, the import at the top is unused and <code>dart analyze</code> warns about it. Remove the import as well.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>Use the walkthrough: <code>BitNetEngine</code> is the engine layer, and the explorer above shows the folder. Or search the code: <code>grep -rn "class BitNetEngine" lib</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <p>Part 1:</p>
+<pre data-lang="dart" data-file="bin/hello_dart.dart"><code>void main() {
+  print('hello');
+}</code></pre>
+<pre data-lang="bash"><code>dart create -t console hello_dart
+cd hello_dart
+# edit bin/hello_dart.dart as above
+dart run       # prints: hello
+dart analyze   # prints: No issues found!</code></pre>
+        <p>Part 2, from the package's root folder:</p>
+<pre data-lang="bash"><code>grep -rn "class BitNetEngine" lib
+# lib/src/engine/bitnet_engine.dart:221:abstract interface class BitNetEngine {</code></pre>
+        <p>The words <code>abstract interface class</code> mean "a type that only describes methods". Module 04 explains these class modifiers.</p>
+        <p class="muted">Tested with Dart 3.14.0 on Linux, package at commit f18e6d7.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"On Android, which layer keeps the app's UI drawing smoothly while the model produces tokens?",
+  "options":[
+   {"t":"<code>BitNetSession</code>","why":"The session formats prompts and keeps history. It runs on the UI isolate, so it can't take heavy work away from it."},
+   {"t":"The inference isolate","ok":true,"why":"The native engine runs the model on a separate isolate with its own memory, so the UI isolate is free to draw frames."},
+   {"t":"The C bridge","why":"The bridge is called from the worker isolate. By itself it runs on whichever thread calls it, so it doesn't protect the UI."},
+   {"t":"llama.cpp","why":"llama.cpp does the heavy work. Called from the UI isolate, it would freeze the app."}]},
+ {"q":"What does this import in <code>bitnet_engine.dart</code> do?",
+  "code":"import 'engine_native.dart'\n    if (dart.library.js_interop) 'engine_web.dart';",
+  "options":[
+   {"t":"Loads both files and picks one at runtime","why":"Only one file is compiled into the app. The choice is made at compile time."},
+   {"t":"Uses <code>engine_web.dart</code> when compiling for the web, otherwise <code>engine_native.dart</code>","ok":true,"why":"<code>dart:js_interop</code> exists only on web targets, so the condition is true only there. Module 06 covers conditional imports."},
+   {"t":"Imports <code>dart:js_interop</code> into the native engine","why":"The condition only checks whether that library exists. It doesn't import it."}]},
+ {"q":"Why does the package call its own small C bridge instead of calling llama.cpp's C API directly from Dart?",
+  "options":[
+   {"t":"Dart can't call C functions","why":"It can: that's what <code>dart:ffi</code> is for. The bridge itself is called through <code>dart:ffi</code>."},
+   {"t":"To expose only the few functions the package needs, behind a small interface it controls","ok":true,"why":"The header calls it a \"thin C ABI over the llama.cpp C API, exposing only what bitnet_flutter_ai needs\". Less surface means less to get wrong on the Dart side."},
+   {"t":"Because C code runs faster when it goes through a bridge","why":"An extra function call doesn't make anything faster. The reason is a smaller, simpler interface."}]},
+ {"q":"In a browser, what runs the model?",
+  "options":[
+   {"t":"An isolate calling C through <code>dart:ffi</code>","why":"<code>dart:ffi</code> isn't available on the web; a web build that imports it fails to compile."},
+   {"t":"A Web Worker running the C code compiled to WebAssembly","ok":true,"why":"The web engine talks to it through <code>dart:js_interop</code>. Phase 5 covers this path."},
+   {"t":"A server, because browsers can't run models","why":"The package runs the model inside the browser. No server is involved."}]},
+ {"q":"You're inside the folder <code>hello_dart</code> made by <code>dart create</code>. Which file does <code>dart run</code> start?",
+  "options":[
+   {"t":"<code>lib/hello_dart.dart</code>","why":"<code>lib/</code> holds library code to import. It has no <code>main()</code> to start."},
+   {"t":"<code>bin/hello_dart.dart</code>","ok":true,"why":"With no file name, <code>dart run</code> runs the package's main program: <code>bin/&lt;package name&gt;.dart</code>."},
+   {"t":"<code>test/hello_dart_test.dart</code>","why":"Tests run with <code>dart test</code>, not <code>dart run</code>."}]},
+ {"q":"An app wants to use <code>BitNetSession</code>. What should it import?",
+  "options":[
+   {"t":"<code>package:bitnet_flutter_ai/bitnet_flutter_ai.dart</code>","ok":true,"why":"The main file exports everything that's public, <code>BitNetSession</code> included."},
+   {"t":"<code>package:bitnet_flutter_ai/src/session/bitnet_session.dart</code>","why":"It works, but <code>src/</code> is the package's private implementation and can change without warning. The analyzer's <code>implementation_imports</code> lint warns about it."},
+   {"t":"Nothing. Flutter apps see every package class automatically","why":"Dart needs an import for every library you use."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>The Flutter SDK includes Dart. Check both with <code>--version</code> and run <code>flutter doctor</code>.</li>
+        <li><code>dart create -t console</code> makes a package: <code>pubspec.yaml</code>, <code>bin/</code>, <code>lib/</code>, <code>test/</code>. <code>dart run</code> starts <code>bin/&lt;name&gt;.dart</code>.</li>
+        <li>A prompt goes app → session → engine → isolate → <code>dart:ffi</code> → C bridge → llama.cpp → CPU; tokens come back up as a stream.</li>
+        <li>On the web, a Web Worker running WebAssembly replaces the isolate, FFI and native code.</li>
+        <li>Start reading the package at <code>lib/bitnet_flutter_ai.dart</code>: it lists what's public.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/layer-map.js"></script>
+<script src="../assets/widgets/package-explorer.js"></script>
+</body>
+</html>

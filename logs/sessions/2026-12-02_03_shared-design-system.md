@@ -46,6 +46,50 @@
   contrast ≥5.4:1 in both themes (hub badge number darkened from 4.38).
 - Package still at `0.3.0-beta.1` @ `f18e6d7`.
 
+### Module 00 (same session, user asked "create module 00")
+- `learn/00-welcome.html`: setup (versions, `flutter doctor`), first console
+  app, the layer map, where each phase fits, how to use the site; package
+  excerpts from `lib/bitnet_flutter_ai.dart` (doc comment quick start, lines
+  15–32 exports) and `example/lib/main.dart` (lines 473–480, dedented);
+  4 mistakes, 2-part exercise, 6-question quiz.
+- Widgets: `assets/widgets/layer-map.js` (13-step "follow one prompt"
+  stepper, native and web columns), `package-explorer.js` (18 folders →
+  what they hold + which phase teaches them). Styles in `assets/site.css`.
+- `glossary.html` (static, D-012) with 9 terms; `SITE.glossary` and 6
+  search entries; M00 `soon` flag and the `glossary` soon key removed.
+- Shared: `.glossary` styles in core.css (synced).
+- CONTENT_GUIDE §6 quiz JSON example corrected to the shape core.js reads
+  (`t`/`ok`, HTML text).
+- Exercise run for real: `dart create -t console hello_dart`, `dart run`
+  ("Hello world: 42!", then "hello"), `dart analyze` (unused-import warning,
+  then "No issues found!"), wrong-folder error text captured; grep for
+  `class BitNetEngine` → `lib/src/engine/bitnet_engine.dart:221`.
+  Dart 3.14.0, Flutter 3.50.1, Linux. `flutter doctor --help` checked for `-v`.
+- Checks: check_links OK (5 pages); headless Chrome file:// and http: no
+  console errors, all 13 steps render, explorer works, every text node
+  ≥4.5:1 in both themes, no overflow at 375px. Design-hook low-contrast
+  flags on 00-welcome.html are the CSS-variable false positive; scoped
+  ignore added with the measurement.
+
+#### Sources checked (M00)
+- https://dart.dev/tools/dart-create (templates, console is default)
+- https://dart.dev/tools/dart-run (no-arg form runs bin/<package>.dart)
+- https://docs.flutter.dev/reference/flutter-cli (`flutter doctor`)
+- https://dart.dev/get-dart ("Flutter SDK … includes the full Dart SDK")
+- https://github.com/microsoft/BitNet ("based on the llama.cpp framework")
+- https://dart.dev/language/concurrency, https://dart.dev/language/isolates
+  (own memory, own event loop, message passing)
+- https://dart.dev/interop/c-interop (dart:ffi calls C on native platforms)
+- Package files read at f18e6d7: lib/bitnet_flutter_ai.dart,
+  lib/src/engine/{bitnet_engine,engine_native,engine_web,generation_options}.dart,
+  lib/src/session/bitnet_session.dart, lib/src/exceptions/bitnet_exception.dart,
+  lib/src/model/bitnet_model_info.dart, native/bitnet_bridge.h,
+  native/CMakeLists.txt, web/bitnet_worker.js, README (Requirements,
+  Architecture, Web, Prism), example/lib/main.dart.
+- Noticed, not used: `web/bitnet_worker.js` says a plain worker needs no
+  COOP/COEP headers, while the README's platform table says web "Requires
+  COI headers". Check when writing Phase 5 M06.
+
 ## Files changed
 - shared/core.css, core.js, page-skeleton.html, sample-module.html,
   sample-home.html, sample-site-data.js, sample-widgets.js, README.md
@@ -80,7 +124,7 @@
   both themes.
 
 ## Not finished
-- Module pages (none written yet).
+- M00 waiting for the user's review; M01–M09 not written.
 
 ## Next
-- Write `learn/00-welcome.html` (remove its `soon` flag), then M01, M02 …
+- User reviews M00 (notes → NOTES.md). Then M01 Futures & async/await.

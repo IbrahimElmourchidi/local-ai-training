@@ -31,7 +31,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
-| M00 | Welcome & the map of the package | `learn/00-welcome.html` | Beginner | 20 | todo |
+| M00 | Welcome & the map of the package | `learn/00-welcome.html` | Beginner | 20 | done (2026-12-02; waiting for your review) |
 | M01 | Futures & async/await | `learn/01-futures.html` | Beginner | 45 | todo |
 | M02 | Streams | `learn/02-streams.html` | Beginner | 60 | todo |
 | M03 | Isolates | `learn/03-isolates.html` | Intermediate | 75 | todo |
@@ -48,7 +48,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | `index.html` (home) | drafted (no Explore tiles until those pages exist) |
 | `learn/index.html` | done |
 | `playground.html` | todo |
-| `glossary.html` | todo |
+| `glossary.html` | drafted (grows with each module) |
 | `cheatsheet.html` | todo |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |

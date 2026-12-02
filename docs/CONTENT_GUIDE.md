@@ -93,16 +93,17 @@ Every module has:
 - 3–4 options each. Wrong options are plausible beginner misconceptions.
 - **Every option gets an explanation**, right ones included.
 - Mix in at least one code-reading question per module.
-- Quiz JSON shape:
+- Quiz JSON shape (what `core.js` reads; text fields are HTML, so escape
+  `<` as `&lt;`):
 
 ```json
-{ "id": "p1-m02", "questions": [
-  { "q": "What does `await for` do when the stream emits an error?",
-    "code": "optional snippet",
+{ "questions": [
+  { "q": "What does <code>await for</code> do when the stream emits an error?",
+    "code": "optional snippet (plain text)",
     "options": [
-      { "text": "Throws it at the await for line", "correct": true,
+      { "t": "Throws it at the await for line", "ok": true,
         "why": "Errors are delivered to the loop and thrown there; wrap it in try/catch." },
-      { "text": "Skips the error and continues", "correct": false,
+      { "t": "Skips the error and continues",
         "why": "That's handleError's job; await for stops on the first error." }
     ] } ] }
 ```
