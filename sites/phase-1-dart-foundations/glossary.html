@@ -32,6 +32,8 @@
       <dd>A stream that allows any number of listeners. Each listener only gets events added after it started listening.</dd>
       <dt id="term-class-modifier">Class modifier</dt>
       <dd>A keyword before class (abstract, base, interface, final, sealed) that limits whether other libraries may construct, extend or implement it.</dd>
+      <dt id="term-code-unit">Code unit</dt>
+      <dd>One 16-bit piece of a Dart String (UTF-16). String.length counts code units; an emoji is usually two.</dd>
       <dt id="term-completer">Completer</dt>
       <dd>A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures.</dd>
       <dt id="term-ffi">dart:ffi</dt>
@@ -42,6 +44,8 @@
       <dd>The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value.</dd>
       <dt id="term-future">Future</dt>
       <dd>An object for one value (or error) that will be available later. An async function returns one; await waits for it.</dd>
+      <dt id="term-grapheme">Grapheme cluster</dt>
+      <dd>What a person sees as one character, which can be several runes (for example a family emoji). Counted with the characters package.</dd>
       <dt id="term-handshake">Handshake (isolates)</dt>
       <dd>The start-up exchange in which a new worker isolate sends its own SendPort back, so both sides can send messages to each other.</dd>
       <dt id="term-isolate">Isolate</dt>
@@ -64,6 +68,10 @@
       <dd>A ReceivePort is an isolate's inbox: a stream of incoming messages. Its sendPort is the address other isolates use to send to it.</dd>
       <dt id="term-record">Record</dt>
       <dd>A value that groups a few fields without declaring a class, such as (bool, String) or ({String os, int cores}). Compared by contents.</dd>
+      <dt id="term-replacement-char">Replacement character (U+FFFD)</dt>
+      <dd>The symbol � that a decoder inserts for bytes that aren't valid UTF-8, when told to allow malformed input.</dd>
+      <dt id="term-rune">Rune</dt>
+      <dd>Dart's name for a Unicode code point: one number per Unicode symbol. String.runes lists them.</dd>
       <dt id="term-sdk">SDK</dt>
       <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
       <dt id="term-sealed">sealed</dt>
@@ -76,6 +84,8 @@
       <dd>The handle returned by Stream.listen. Use it to pause, resume or cancel your listening.</dd>
       <dt id="term-token">Token</dt>
       <dd>A small piece of text (a word, part of a word, or a symbol). A language model reads and produces text one token at a time.</dd>
+      <dt id="term-utf8">UTF-8</dt>
+      <dd>The most common text encoding: each Unicode code point is stored as 1 to 4 bytes. ASCII characters take 1 byte, emoji take 4.</dd>
       <dt id="term-wasm">WebAssembly (WASM)</dt>
       <dd>A compact binary format that browsers run at near-native speed. C and C++ code can be compiled to it.</dd>
     </dl>

@@ -19,7 +19,7 @@ window.SITE = {
     { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60 },
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75 },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45 },
-    { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50, soon: true },
+    { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50 },
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40, soon: true },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35, soon: true },
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45, soon: true },
@@ -53,7 +53,12 @@ window.SITE = {
     { id: "sealed", term: "sealed", def: "A class modifier: all direct subtypes must be in the same library. The class can't be created itself, and a switch over it must handle every subtype." },
     { id: "record", term: "Record", def: "A value that groups a few fields without declaring a class, such as (bool, String) or ({String os, int cores}). Compared by contents." },
     { id: "pattern", term: "Pattern", def: "Syntax that checks a value's shape and pulls parts of it into variables, as in final (ok, hash) = result; or case Token(:final text)." },
-    { id: "exhaustive", term: "Exhaustiveness", def: "The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value." }
+    { id: "exhaustive", term: "Exhaustiveness", def: "The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value." },
+    { id: "utf8", term: "UTF-8", def: "The most common text encoding: each Unicode code point is stored as 1 to 4 bytes. ASCII characters take 1 byte, emoji take 4." },
+    { id: "code-unit", term: "Code unit", def: "One 16-bit piece of a Dart String (UTF-16). String.length counts code units; an emoji is usually two." },
+    { id: "rune", term: "Rune", def: "Dart's name for a Unicode code point: one number per Unicode symbol. String.runes lists them." },
+    { id: "grapheme", term: "Grapheme cluster", def: "What a person sees as one character, which can be several runes (for example a family emoji). Counted with the characters package." },
+    { id: "replacement-char", term: "Replacement character (U+FFFD)", def: "The symbol � that a decoder inserts for bytes that aren't valid UTF-8, when told to allow malformed input." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -86,6 +91,11 @@ window.SITE = {
     { title: "M04 · Which modifier?", url: "learn/04-modern-types.html#try", text: "choose class modifier builder" },
     { title: "M04 · Sealed classes and exhaustive switch", url: "learn/04-modern-types.html#sealed", text: "sealed exhaustive switch expression non_exhaustive_switch_expression wildcard" },
     { title: "M04 · Records and destructuring", url: "learn/04-modern-types.html#records", text: "record tuple destructure named fields $1" },
-    { title: "M04 · Enums with fields", url: "learn/04-modern-types.html#enums", text: "enhanced enum const constructor fields" }
+    { title: "M04 · Enums with fields", url: "learn/04-modern-types.html#enums", text: "enhanced enum const constructor fields" },
+    { title: "M05 · Four ways to count a string", url: "learn/05-bytes-utf8.html#four-counts", text: "bytes code units runes characters length grapheme utf-16" },
+    { title: "M05 · Why a token can be half a character", url: "learn/05-bytes-utf8.html#split", text: "FormatException Unfinished UTF-8 octet sequence allowMalformed replacement" },
+    { title: "M05 · Streaming UTF-8 decoding", url: "learn/05-bytes-utf8.html#streaming", text: "Utf8Decoder startChunkedConversion utf8.decoder transform" },
+    { title: "M05 · Cut the bytes (try it)", url: "learn/05-bytes-utf8.html#try", text: "utf8 splitter emoji arabic token pieces" },
+    { title: "M05 · Utf8StreamDecoder in the package", url: "learn/05-bytes-utf8.html#package", text: "Utf8StreamDecoder flush pending bitnet_engine.dart" }
   ]
 };

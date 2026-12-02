@@ -36,7 +36,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | M02 | Streams | `learn/02-streams.html` | Beginner | 60 | done (2026-12-02; waiting for your review) |
 | M03 | Isolates | `learn/03-isolates.html` | Intermediate | 75 | done (2026-12-02; waiting for your review) |
 | M04 | Modern Dart types: class modifiers, records, patterns | `learn/04-modern-types.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
-| M05 | Bytes, UTF-8 and streaming text | `learn/05-bytes-utf8.html` | Intermediate | 50 | todo |
+| M05 | Bytes, UTF-8 and streaming text | `learn/05-bytes-utf8.html` | Intermediate | 50 | done (2026-12-02; waiting for your review) |
 | M06 | One codebase, many platforms: conditional imports | `learn/06-conditional-imports.html` | Intermediate | 40 | todo |
 | M07 | Errors and exceptions as part of your API | `learn/07-errors.html` | Beginner | 35 | todo |
 | M08 | Designing a package API | `learn/08-api-design.html` | Intermediate | 45 | todo |

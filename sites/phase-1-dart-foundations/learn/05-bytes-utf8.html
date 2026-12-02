@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bytes, UTF-8 and streaming text · Phase 1</title>
+<meta name="description" content="Bytes, code units, runes and characters; why a token can hold half a character; decoding a stream of byte pieces safely.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="05-bytes-utf8">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Bytes, UTF-8 and streaming text</h1>
+      <p class="subtitle">Why a token can be half a character.</p>
+      <p data-module-meta><span>Prerequisites: <a href="02-streams.html">Streams</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>The model doesn't hand the package text. It hands it <strong>bytes</strong>, one <a class="term" href="../glossary.html#term-token">token</a> piece at a time, and a single emoji or accented letter can be split across two pieces. Decode each piece on its own and the user sees <code>���</code> instead of 🙂, or the app crashes with a <code>FormatException</code>. The package had exactly this bug once. Its fix, <code>Utf8StreamDecoder</code>, is what this module builds up to.</p>
+    </section>
+
+    <h2 id="bytes">Text is stored as bytes</h2>
+    <p>Computers store numbers, so text needs an <strong>encoding</strong>: a rule that turns characters into bytes (numbers from 0 to 255) and back. <a class="term" href="../glossary.html#term-utf8">UTF-8</a> is the encoding almost everything uses today, including the model's vocabulary. Its rule:</p>
+    <ul>
+      <li>Plain English letters, digits and punctuation take <strong>1 byte</strong> each (the same as old ASCII).</li>
+      <li>Accented Latin letters, Arabic and Hebrew take <strong>2 bytes</strong>.</li>
+      <li>Most other scripts and symbols, like <code>—</code> or Chinese characters, take <strong>3 bytes</strong>.</li>
+      <li>Emoji take <strong>4 bytes</strong>, and some emoji are several of these joined together.</li>
+    </ul>
+    <p>In Dart, <code>utf8.encode</code> (from <code>dart:convert</code>) turns a string into bytes, a <code>Uint8List</code>, and <code>utf8.decode</code> turns bytes back into a string:</p>
+<pre data-lang="dart"><code>import 'dart:convert';
+
+final bytes = utf8.encode('🙂');
+print(bytes.map((b) =&gt; b.toRadixString(16)).join(' ')); // f0 9f 99 82
+print(utf8.decode(bytes));                              // 🙂</code></pre>
+
+    <h2 id="four-counts">Four ways to count a string</h2>
+    <p>"How long is this text?" has four different answers, and the package cares about several of them. Real output for six strings:</p>
+    <table>
+      <thead><tr><th>Text</th><th>UTF-8 bytes</th><th>Code units<br><code>.length</code></th><th>Runes<br><code>.runes.length</code></th><th>Characters<br><code>.characters.length</code></th></tr></thead>
+      <tbody>
+        <tr><td><code>hello</code></td><td>5</td><td>5</td><td>5</td><td>5</td></tr>
+        <tr><td><code>héllo</code></td><td>6</td><td>5</td><td>5</td><td>5</td></tr>
+        <tr><td><code>مرحبا</code></td><td>10</td><td>5</td><td>5</td><td>5</td></tr>
+        <tr><td>🙂</td><td>4</td><td>2</td><td>1</td><td>1</td></tr>
+        <tr><td>👍🏽</td><td>8</td><td>4</td><td>2</td><td>1</td></tr>
+        <tr><td>👨‍👩‍👧</td><td>18</td><td>8</td><td>5</td><td>1</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Bytes</strong>: what's stored on disk, sent over the network, and produced by the model.</li>
+      <li><strong>Code units</strong>: a Dart <code>String</code> is "a sequence of UTF-16 code units". <code>.length</code> counts those. Most characters are one code unit; emoji are two.</li>
+      <li><strong><a class="term" href="../glossary.html#term-rune">Runes</a></strong> (Unicode code points): one number per Unicode symbol. 👍🏽 is two: a thumb and a skin-tone modifier.</li>
+      <li><strong>Characters</strong> (grapheme clusters): what a person sees as one character. Count them with the <code>characters</code> package (<code>dart pub add characters</code>; Flutter includes it).</li>
+    </ul>
+    <aside class="callout warn">
+      <span class="callout-title">Cutting a string by <code>.length</code></span>
+      <p><code>'🙂'.substring(0, 1)</code> keeps only the first of the emoji's two code units, which is not a valid character on its own. Cut text that users see with <code>.characters</code>, e.g. <code>text.characters.take(20)</code>.</p>
+    </aside>
+
+    <h2 id="split">Why a token can be half a character</h2>
+    <p>A model's vocabulary is a list of byte sequences, not characters. Common words are one token; rare symbols often aren't in the vocabulary at all, so the model writes them byte by byte. The package's own comment explains: "a single multi-byte character — an emoji, a curly quote, an em-dash — is frequently split across two or three consecutive token pieces."</p>
+    <p>So the stream from module 02 delivers pieces like these for <code>Hi 🙂!</code>:</p>
+<pre data-lang="text"><code>piece 1: 48 69 20 f0 9f     ("Hi " + the first half of 🙂)
+piece 2: 99 82 21           (the second half of 🙂 + "!")</code></pre>
+    <p>Neither piece is valid UTF-8 on its own. What happens depends on how you decode:</p>
+<pre data-lang="dart"><code>utf8.decode(piece1);
+// FormatException: Unfinished UTF-8 octet sequence (at offset 5)
+
+const Utf8Decoder(allowMalformed: true).convert(piece1) +
+    const Utf8Decoder(allowMalformed: true).convert(piece2);
+// "Hi ���!"   – the emoji became three U+FFFD replacement characters</code></pre>
+    <p>By default, <code>Utf8Decoder</code> throws a <code>FormatException</code> on invalid input. With <code>allowMalformed: true</code>, each broken sequence becomes the <a class="term" href="../glossary.html#term-replacement-char">replacement character</a> U+FFFD, shown as <code>�</code>. Neither is what you want.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: one emoji, two tokens</h2>
+      <p class="lead">The colours show which token piece each byte arrived in. The decoded results are computed by your browser and match Dart 3.14.0 for this text.</p>
+      <div data-stepper="utf8-splitter" data-config='{"stage":true}'>
+        <ol class="steps">
+          <li data-state='{"text":"🙂","cuts":[],"show":[]}'>🙂 is four bytes in UTF-8: <code>f0 9f 99 82</code>. The first byte, <code>f0</code>, says &quot;a 4-byte sequence starts here&quot;; the other three are continuation bytes.</li>
+          <li data-state='{"text":"Hi 🙂!","cuts":[5],"show":[]}'>The model sends <code>Hi 🙂!</code> as two pieces, and the cut falls in the middle of the emoji: <code>f0 9f</code> in piece 1, <code>99 82</code> in piece 2.</li>
+          <li data-state='{"text":"Hi 🙂!","cuts":[5],"show":["naive"]}'>Decoding each piece on its own (with <code>allowMalformed: true</code>) can&#39;t know the halves belong together. Each half becomes <code>�</code> replacement characters: the user sees <code>Hi ���!</code>. Without <code>allowMalformed</code>, piece 1 throws a <code>FormatException</code> instead.</li>
+          <li data-state='{"text":"Hi 🙂!","cuts":[5],"show":["stream"],"fed":1}'>A streaming decoder decodes what&#39;s complete (<code>Hi </code>) and <strong>holds back</strong> <code>f0 9f</code>, because a 4-byte sequence isn&#39;t finished yet.</li>
+          <li data-state='{"text":"Hi 🙂!","cuts":[5],"show":["stream"],"fed":2}'>When piece 2 arrives, the held-back bytes are joined with <code>99 82</code>: the emoji is complete and comes out whole, followed by <code>!</code>.</li>
+          <li data-state='{"text":"Hi 🙂!","cuts":[3,4,5,6],"show":["naive","stream"]}'>It works for any cuts, even one byte per piece. The naive way breaks; the streaming way always gives the original text.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="streaming">Decoding a stream of pieces</h2>
+    <p>Dart's <code>Utf8Decoder</code> already knows how to do this when you use it as a <em>chunked</em> converter, feeding it piece by piece. We checked it with the two pieces above:</p>
+<pre data-lang="dart"><code>final out = StringBuffer();
+final sink = const Utf8Decoder()
+    .startChunkedConversion(StringConversionSink.fromStringSink(out));
+sink.add(piece1); // out: "Hi "   (f0 9f held back)
+sink.add(piece2); // out: "Hi 🙂!"
+sink.close();</code></pre>
+    <p>For a <code>Stream&lt;List&lt;int&gt;&gt;</code>, the same thing is one line: <code>bytes.transform(utf8.decoder)</code>. The package writes its own small decoder instead, because its pieces come out of a synchronous loop in the worker isolate, not from a stream, and because it needs a <code>flush()</code> it calls when generation stops early.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: cut the bytes</h2>
+      <p class="lead">Type any text (try Arabic, an em-dash, or 👨‍👩‍👧), then cut it into token pieces wherever you like. Your browser's decoder behaves like Dart's here: per piece with replacement, and streaming with held-back bytes.</p>
+      <div data-widget="utf8-splitter" data-config='{"initial":"Hi 🙂! مرحبا","id":"try"}'></div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The decoder the worker isolate runs every token through (the helper that finds the incomplete tail is left out):</p>
+<pre data-lang="dart" data-file="lib/src/engine/bitnet_engine.dart" data-hl="17,21,29,38,40,48"><code>/// Incrementally decodes UTF-8 bytes that arrive one token piece at a time.
+///
+/// The native tokenizer emits raw byte fragments (llama.cpp's byte-fallback
+/// vocab), so a single multi-byte character — an emoji, a curly quote, an
+/// em-dash — is frequently split across two or three consecutive token pieces.
+/// Decoding each piece on its own throws `FormatException: Unfinished UTF-8
+/// octet sequence`.
+///
+/// [add] buffers any trailing bytes that form an incomplete UTF-8 sequence and
+/// decodes only the complete code points, carrying the partial tail into the
+/// next call. Call [flush] once the stream ends to surface any leftover bytes
+/// (rendered as U+FFFD replacement characters if still incomplete).
+class Utf8StreamDecoder {
+  // allowMalformed so a genuinely invalid/incomplete tail at end-of-stream is
+  // rendered as U+FFFD rather than throwing — we only ever hand it *complete*
+  // sequences except in flush().
+  static const _decoder = Utf8Decoder(allowMalformed: true);
+
+  // Held-back bytes: a suffix that is the start of an as-yet-incomplete
+  // multi-byte sequence. Never longer than 3 bytes (max UTF-8 tail).
+  final List&lt;int&gt; _pending = [];
+
+  /// Feeds the raw [bytes] of one token piece and returns the text that can be
+  /// fully decoded now. Returns `''` when [bytes] only extends an incomplete
+  /// sequence.
+  String add(Uint8List bytes) {
+    if (bytes.isEmpty &amp;&amp; _pending.isEmpty) return '';
+
+    final buf = _pending.isEmpty
+        ? bytes
+        : (Uint8List(_pending.length + bytes.length)
+          ..setAll(0, _pending)
+          ..setAll(_pending.length, bytes));
+    _pending.clear();
+
+    // Walk back from the end over at most 3 bytes to find where the last
+    // (possibly incomplete) sequence begins; hold it back if truncated.
+    final completeLen = _completePrefixLength(buf);
+    if (completeLen &lt; buf.length) {
+      _pending.addAll(buf.sublist(completeLen));
+    }
+    if (completeLen == 0) return '';
+    return _decoder.convert(buf, 0, completeLen);
+  }
+
+  /// Returns any buffered bytes decoded (malformed tail → U+FFFD) and clears
+  /// the buffer. Call when the stream ends (EOS, token cap, cancellation).
+  String flush() {
+    if (_pending.isEmpty) return '';
+    final rest = Uint8List.fromList(_pending);
+    _pending.clear();
+    return _decoder.convert(rest);
+  }
+  // …
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The comment records the bug this fixes: decoding pieces on their own threw <code>FormatException: Unfinished UTF-8 octet sequence</code>.</li>
+        <li><code>_pending</code> is the "held back" box from the walkthrough. It never holds more than 3 bytes, because a UTF-8 sequence is at most 4 long.</li>
+        <li><code>add</code> joins the held-back bytes with the new piece, decodes the complete part, and keeps the rest.</li>
+        <li><code>flush</code> is called when generation ends, even early: whatever is still held back is turned into <code>�</code> rather than silently lost.</li>
+        <li>This is why <code>TokenEvent.text</code> is "always complete UTF-8" (module 02): the decoding happens before the event is sent.</li>
+      </ol>
+      <p>The package tests the decoder by cutting text at chosen byte offsets, exactly like the widget above:</p>
+<pre data-lang="dart" data-file="test/utf8_stream_decoder_test.dart"><code>    test('3-byte char (em-dash) split across two pieces reassembles', () {
+      // '—' (U+2014) encodes as E2 80 94. This is the exact case in the bug
+      // report: a piece ending mid-character used to throw.
+      const text = 'a—b';
+      final bytes = utf8.encode(text); // 61 E2 80 94 62
+      // Cut in the MIDDLE of the em-dash (after its first byte).
+      expect(runDecode(sliceUtf8(text, [2])), text);</code></pre>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Calling <code>utf8.decode</code> on each token piece. Plain English works in testing; the first emoji or accented letter throws <code>FormatException: Unfinished UTF-8 octet sequence</code>.<span class="fix">Use a streaming decoder: chunked <code>Utf8Decoder</code>, <code>stream.transform(utf8.decoder)</code>, or a buffer like the package's.</span></li>
+        <li>"Fixing" the exception with <code>allowMalformed: true</code> on each piece. The crash goes away, and users see <code>���</code> instead.<span class="fix"><code>allowMalformed</code> is for the very end (like <code>flush</code>), not for pieces that may continue.</span></li>
+        <li>Using <code>.length</code> to limit what the user sees, e.g. "at most 100 characters". Emoji count twice, and cutting may split one.<span class="fix">Use <code>text.characters.length</code> and <code>text.characters.take(n)</code>.</span></li>
+        <li>Forgetting to flush at the end. A stream that stops mid-character loses its last bytes without a trace.<span class="fix">Call <code>flush()</code> when the stream ends, is cancelled, or hits a limit.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Write a function that splits the UTF-8 bytes of a text at given offsets (like the package's <code>sliceUtf8</code>), then decode the pieces in two ways: each on its own with <code>allowMalformed: true</code>, and with a chunked <code>Utf8Decoder</code>. Try <code>Hi 🙂!</code> cut at byte 5, and <code>a—b</code> cut at byte 2. Print both results.</p>
+      <details class="reveal"><summary>Hint 1</summary><p><code>utf8.encode(text)</code> gives the bytes; <code>bytes.sublist(start, end)</code> cuts them; wrap each piece in <code>Uint8List.fromList(…)</code>.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>Chunked: <code>const Utf8Decoder().startChunkedConversion(StringConversionSink.fromStringSink(buffer))</code>, then <code>add</code> each piece and <code>close()</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/split_decode.dart"><code>import 'dart:convert';
+import 'dart:typed_data';
+
+List&lt;Uint8List&gt; slice(String text, List&lt;int&gt; cuts) {
+  final bytes = utf8.encode(text);
+  final pieces = &lt;Uint8List&gt;[];
+  var start = 0;
+  for (final cut in [...cuts, bytes.length]) {
+    pieces.add(Uint8List.fromList(bytes.sublist(start, cut)));
+    start = cut;
+  }
+  return pieces;
+}
+
+String naive(List&lt;Uint8List&gt; pieces) {
+  const lax = Utf8Decoder(allowMalformed: true);
+  return pieces.map(lax.convert).join();
+}
+
+String streaming(List&lt;Uint8List&gt; pieces) {
+  final out = StringBuffer();
+  final sink = const Utf8Decoder()
+      .startChunkedConversion(StringConversionSink.fromStringSink(out));
+  pieces.forEach(sink.add);
+  sink.close();
+  return out.toString();
+}
+
+void main() {
+  for (final (text, cuts) in [('Hi 🙂!', [5]), ('a—b', [2])]) {
+    final pieces = slice(text, cuts);
+    print('naive: ${naive(pieces)}   streaming: ${streaming(pieces)}');
+  }
+}</code></pre>
+<pre data-lang="text"><code>naive: Hi ���!   streaming: Hi 🙂!
+naive: a���b   streaming: a—b</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"How many UTF-8 bytes is <code>héllo</code>?",
+  "options":[
+   {"t":"5","why":"That's its number of characters and code units. <code>é</code> needs 2 bytes in UTF-8."},
+   {"t":"6","ok":true,"why":"h, l, l, o are 1 byte each; é is 2."},
+   {"t":"10","why":"That would be 2 bytes for every letter. ASCII letters take 1 byte."}]},
+ {"q":"What is <code>'🙂'.length</code> in Dart?",
+  "options":[
+   {"t":"1","why":"That's its rune count and character count. <code>.length</code> counts UTF-16 code units."},
+   {"t":"4","why":"That's its UTF-8 byte count."},
+   {"t":"2","ok":true,"why":"Dart strings are UTF-16; an emoji outside the basic range takes two code units (a surrogate pair)."}]},
+ {"q":"Token piece 1 ends with the bytes <code>f0 9f</code> (the start of an emoji). What does <code>utf8.decode(piece1)</code> do?",
+  "options":[
+   {"t":"Throws <code>FormatException: Unfinished UTF-8 octet sequence</code>","ok":true,"why":"By default the decoder rejects incomplete input. That's the bug the package's decoder fixes."},
+   {"t":"Returns the text with the emoji left out","why":"Nothing is dropped silently: it throws, or with <code>allowMalformed</code> it inserts <code>�</code>."},
+   {"t":"Waits for the next piece","why":"<code>utf8.decode</code> handles one complete input. Only a chunked or streaming decoder waits."}]},
+ {"q":"What does the package's <code>Utf8StreamDecoder.add</code> return when a piece contains only the first 2 bytes of an emoji?",
+  "options":[
+   {"t":"Two replacement characters","why":"It doesn't decode incomplete sequences; it holds them back."},
+   {"t":"An empty string, keeping the 2 bytes in <code>_pending</code>","ok":true,"why":"\"Returns '' when [bytes] only extends an incomplete sequence.\" The bytes come out when the rest arrives."},
+   {"t":"It throws","why":"The decoder exists so that splits never throw."}]},
+ {"q":"A chat shows at most 20 characters of a message preview. Which code is right for text with emoji?",
+  "options":[
+   {"t":"<code>text.substring(0, 20)</code>","why":"Counts code units: emoji count double, and the cut can split one in half."},
+   {"t":"<code>utf8.decode(utf8.encode(text).sublist(0, 20))</code>","why":"Cutting bytes can split a character, and then decode throws."},
+   {"t":"<code>text.characters.take(20).toString()</code>","ok":true,"why":"Counts what users see as characters, so nothing is split."}]},
+ {"q":"Why does the package call <code>flush()</code> when a generation is cancelled?",
+  "options":[
+   {"t":"To return bytes still held back, as <code>�</code> if incomplete, instead of losing them","ok":true,"why":"The comment: \"Call when the stream ends (EOS, token cap, cancellation).\""},
+   {"t":"To free native memory","why":"The decoder holds at most 3 bytes of Dart memory; native memory is freed elsewhere."},
+   {"t":"To reset the model's tokenizer","why":"The decoder knows nothing about the model; it only joins bytes."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>UTF-8 uses 1 to 4 bytes per code point; the model produces bytes, not characters.</li>
+        <li>Bytes, code units (<code>.length</code>), runes and characters are four different counts. Use <code>.characters</code> for anything users see.</li>
+        <li>A token piece can end in the middle of a character. Decoding pieces one by one throws or shows <code>�</code>.</li>
+        <li>A streaming decoder holds incomplete bytes back until the rest arrives, and flushes at the end.</li>
+        <li>The package's <code>Utf8StreamDecoder</code> runs in the worker, so <code>TokenEvent.text</code> is always whole text.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/utf8-splitter.js"></script>
+</body>
+</html>
