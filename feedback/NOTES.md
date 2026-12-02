@@ -12,6 +12,7 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 |---|---|---|---|---|---|---|---|
 | N-001 | 2026-12-02 | reports / roadmap | process | global | P2 | applied | L-001 |
 | N-002 | 2026-12-02 | Phase 1 top bar (all pages) | design | global | P1 | applied | L-002 |
+| N-003 | 2026-12-02 | Notes panel (all pages) | widget | global | P2 | applied | — |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -46,6 +47,23 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
   padding to make room; at 1024px the site name is still shortened with "…".
 - files: shared/core.js, shared/core.css, sites/phase-1-dart-foundations/assets/core/*
 - lesson: L-002
+- status: applied
+- closed: 2026-12-02 (session 03)
+
+### N-003 — Saved notes can't be edited
+- date: 2026-12-02 · source: chat
+- where: Notes panel (shared/core.js, every page)
+- user's words:
+  > when save a note I can't edit it
+- type: widget · scope: global · priority: P2
+- action: The panel only had delete. Each saved note now has "✎ Edit": the
+  text opens in place with Cancel / Save changes (Ctrl/⌘+Enter saves, Esc
+  cancels, an empty note is refused). An edited note shows "edited <date>";
+  if it was already exported it becomes "new" again and exports with an
+  `edited:` line (documented in feedback/README.md). Tested in headless
+  Chrome: save, edit, keyboard, cancel, export, both themes, 375px.
+- files: shared/core.js, shared/core.css, sites/phase-1-dart-foundations/assets/core/*, feedback/README.md
+- lesson: —
 - status: applied
 - closed: 2026-12-02 (session 03)
 

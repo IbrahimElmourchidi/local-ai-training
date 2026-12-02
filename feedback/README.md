@@ -25,7 +25,9 @@ N+1 must be better than Phase N because of these notes.
    saves them as `inbox/YYYY-MM-DD-<anything>.md`.
 3. **By hand:** any Markdown file in `inbox/`.
 
-Inbox format (what the site exports; hand-written files may be looser). The site's
+Inbox format (what the site exports; hand-written files may be looser). A saved note can be edited in the panel; an
+edited note is exported again with an `edited:` date, and replaces the
+earlier version of the same note (same page and date) in `NOTES.md`. The site's
 export starts with one `<!-- notes exported … -->` comment line, then the list:
 
 ```markdown
@@ -33,6 +35,7 @@ export starts with one `<!-- notes exported … -->` comment line, then the list
   module: p1-m02
   date: 2026-12-05
   selected: "a broadcast stream can have many listeners"   (optional)
+  edited: 2026-12-06                                      (optional: the note was changed after it was saved)
   note: I didn't get why I'd need a broadcast stream here.
 ```
 

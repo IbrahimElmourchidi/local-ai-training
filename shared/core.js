@@ -911,7 +911,9 @@
 
   /* 14. Notes panel --------------------------------------------------------
      Notes are saved per site in localStorage["ltai:<slug>:notes"]:
-       { id, page, module, date, selected, note, exported }
+       { id, page, module, date, selected, note, exported, edited? }
+     A saved note can be edited in place (from N-003); editing an exported
+     note marks it new again so the change gets exported too.
      page = path from the site root + "#section" (nearest heading id).
      Export format = feedback/README.md "Inbox format". */
   function pagePath() {
@@ -951,6 +953,7 @@
       var lines = ["- page: " + n.page, "  module: " + n.module, "  date: " + n.date];
       if (n.selected) lines.push('  selected: "' + n.selected.replace(/\s+/g, " ").replace(/"/g, "'") + '"');
       var text = n.note.replace(/\r/g, "").split("\n");
+      if (n.edited) lines.push("  edited: " + n.edited);
       lines.push("  note: " + text[0]);
       for (var i = 1; i < text.length; i++) lines.push("    " + text[i]);
       return lines.join("\n");
@@ -983,7 +986,7 @@
     document.body.appendChild(selBtn);
 
     var ctx = { page: "", selected: "" };
-    var scope = "page", opener = null;
+    var scope = "page", opener = null, editing = null;
     var ta = $("textarea", panel);
 
     function refreshCount() {
@@ -1004,9 +1007,16 @@
       list.innerHTML = notes.slice().reverse().map(function (n) {
         return '<li><div class="n-meta"><a href="' + esc(ROOT + n.page) + '">' + esc(n.page) + '</a><span class="sp"></span>' +
           (n.exported ? '<span class="tag">exported</span>' : '<span class="tag new">new</span>') +
+          '<button class="btn ghost small" type="button" data-edit="' + esc(n.id) + '" aria-label="Edit note">✎ Edit</button>' +
           '<button class="btn ghost small" type="button" data-del="' + esc(n.id) + '" aria-label="Delete note">✕</button></div>' +
           (n.selected ? '<div class="n-sel">“' + esc(n.selected) + "”</div>" : "") +
-          '<div class="n-text">' + esc(n.note) + '</div><div class="n-meta">' + esc(n.date) + "</div></li>";
+          (editing === n.id
+            ? '<div class="n-edit"><label class="sr-only" for="note-edit-' + esc(n.id) + '">Edit note</label>' +
+              '<textarea id="note-edit-' + esc(n.id) + '" data-edit-text>' + esc(n.note) + "</textarea>" +
+              '<div class="row"><button class="btn ghost small" type="button" data-edit-cancel>Cancel</button>' +
+              '<button class="btn primary small" type="button" data-edit-save="' + esc(n.id) + '">Save changes</button></div></div>'
+            : '<div class="n-text">' + esc(n.note) + "</div>") +
+          '<div class="n-meta">' + esc(n.date) + (n.edited ? " · edited " + esc(n.edited) : "") + "</div></li>";
       }).join("");
     }
     function setCtx(selected, node) {
@@ -1047,6 +1057,37 @@
       renderList();
       refreshCount();
       toast("Note saved in this browser.");
+    }
+    function focusEditBtn(id) {
+      var b = $('[data-edit="' + id + '"]', panel);
+      if (b) b.focus();
+    }
+    function startEdit(id) {
+      editing = id;
+      renderList();
+      var t = $("[data-edit-text]", panel);
+      if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    }
+    function endEdit() {
+      var id = editing;
+      editing = null;
+      renderList();
+      focusEditBtn(id);
+    }
+    function saveEdit(id) {
+      var t = $("[data-edit-text]", panel);
+      var text = t ? t.value.trim() : "";
+      if (!text) { if (t) t.focus(); toast("A note can't be empty. Use ✕ to delete it."); return; }
+      var notes = loadNotes(), changed = false;
+      notes.forEach(function (n) {
+        if (n.id === id && n.note !== text) { n.note = text; n.edited = today(); n.exported = false; changed = true; }
+      });
+      if (changed) saveNotes(notes);
+      editing = null;
+      renderList();
+      refreshCount();
+      focusEditBtn(id);
+      toast(changed ? "Note updated." : "No changes.");
     }
     function exportable() {
       var all = $("[data-include-old]", panel).checked;
@@ -1092,6 +1133,12 @@
         scope = t.closest("[data-scope]").getAttribute("data-scope");
         $$("[data-scope]", panel).forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-scope") === scope ? "true" : "false"); });
         renderList();
+      } else if (t.closest("[data-edit]")) {
+        startEdit(t.closest("[data-edit]").getAttribute("data-edit"));
+      } else if (t.closest("[data-edit-save]")) {
+        saveEdit(t.closest("[data-edit-save]").getAttribute("data-edit-save"));
+      } else if (t.closest("[data-edit-cancel]")) {
+        endEdit();
       } else if (t.closest("[data-del]")) {
         var id = t.closest("[data-del]").getAttribute("data-del");
         if (!window.confirm("Delete this note?")) return;
@@ -1100,7 +1147,12 @@
         refreshCount();
       }
     });
-    panel.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+    panel.addEventListener("keydown", function (e) {
+      var et = e.target.closest && e.target.closest("[data-edit-text]");
+      if (et && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveEdit(editing); return; }
+      if (et && e.key === "Escape") { e.stopPropagation(); endEdit(); return; }
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+    });
 
     // Open from the top bar (uses the current selection, if any).
     document.addEventListener("click", function (e) {

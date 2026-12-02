@@ -665,7 +665,7 @@ ul.takeaways li::before { content: "✓"; position: absolute; left: 0; color: va
 .notes-ctx code { font-size: .78rem; }
 .notes-ctx .sel { display: flex; gap: .4rem; align-items: flex-start; margin-top: .3rem; color: var(--text); font-style: italic; }
 .notes-ctx .sel span { flex: 1; }
-.notes-form textarea {
+.notes-form textarea, .notes-list .n-edit textarea {
   width: 100%; min-height: 110px; resize: vertical;
   font: .95rem/1.5 var(--font); color: var(--text);
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem;
@@ -685,6 +685,8 @@ ul.takeaways li::before { content: "✓"; position: absolute; left: 0; color: va
 .notes-list .n-meta .sp { flex: 1; }
 .notes-list .n-sel { font-style: italic; color: var(--muted); border-left: 2px solid var(--border); padding-left: .5rem; margin: .2rem 0 .35rem; }
 .notes-list .n-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes-list .n-edit textarea { min-height: 5.5rem; }
+.notes-list .n-edit .row { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .35rem; }
 .tag { font-size: .7rem; padding: .05em .45em; border-radius: 999px; border: 1px solid var(--border); }
 .tag.new { border-color: var(--accent); color: var(--accent-ink); }
 .notes-foot { border-top: 1px solid var(--border); padding: .7rem .9rem; display: grid; gap: .5rem; }
