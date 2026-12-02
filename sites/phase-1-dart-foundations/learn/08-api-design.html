@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing a package API · Phase 1</title>
+<meta name="description" content="Public lib/ vs private lib/src/, export with hide, immutable options classes with copyWith, dartdoc, @visibleForTesting, @Deprecated and semantic versioning.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="08-api-design">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Designing a package API</h1>
+      <p class="subtitle">Decide what users can see, make it hard to misuse, and change it without breaking their apps.</p>
+      <p data-module-meta><span>Prerequisites: <a href="04-modern-types.html">Modern Dart types</a>, <a href="07-errors.html">Errors</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Everything a user of your package can reach is your <a class="term" href="../glossary.html#term-public-api">public API</a>. Once someone's app depends on a name, renaming or removing it breaks their build. The package keeps that surface small on purpose: one import gives you the engine, sessions, options and exceptions, and the helpers from module 05 stay hidden. This module shows the tools for that, and how version numbers tell users when something will break.</p>
+    </section>
+
+    <h2 id="layout">Public <code>lib/</code>, private <code>lib/src/</code></h2>
+    <p>A Dart package keeps its code in <code>lib/</code>. Dart's package layout docs say: "The libraries inside lib are publicly visible: other packages are free to import them." By convention, the real code goes in <code>lib/src/</code>, and "you should never import from another package's lib/src directory. Those files are not part of the package's public API".</p>
+<pre data-lang="text"><code>bitnet_flutter_ai/
+  lib/
+    bitnet_flutter_ai.dart      ← the one file users import
+    src/                        ← implementation, free to change
+      engine/bitnet_engine.dart
+      engine/generation_options.dart
+      exceptions/bitnet_exception.dart
+      …</code></pre>
+    <p>The top file is a <strong>barrel file</strong>: it contains no code, only <code>export</code> lines that choose what users get. <code>export 'src/x.dart' hide A, B;</code> exports everything public in that file except <code>A</code> and <code>B</code>; <code>show</code> does the opposite and lists exactly what to export.</p>
+    <aside class="callout note">
+      <span class="callout-title">Private is two different things</span>
+      <p>A name starting with <code>_</code> is private to its <strong>library</strong> (file): the language enforces it. A public name in <code>lib/src/</code> that isn't exported is private to the <strong>package</strong> only by convention: other files in the package (including its tests) can use it, and the analyzer warns users who reach in.</p>
+    </aside>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: what your users' analyzer says</h2>
+      <p class="lead">A small package <code>fake_llm</code> and an app that uses it in every wrong way. Each step shows one tool on the package side and the real message <code>dart analyze</code> gives in the <em>app</em> (Dart 3.14.0, default <code>lints</code> rules).</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{"file": "package fake_llm", "code": "// fake_llm: lib/fake_llm.dart\nexport &#39;src/engine.dart&#39; hide tokenize;\nexport &#39;src/options.dart&#39;;\n\n// fake_llm: lib/src/engine.dart\n/// Splits text into tokens. Internal helper.\nList&lt;String&gt; tokenize(String text) =&gt; text.split(&#39; &#39;);", "hl": "2", "label": "dart analyze (in the app)", "out": "error - main.dart:8:9 - The function &#39;tokenize&#39; isn&#39;t defined. Try importing the library that defines &#39;tokenize&#39;, correcting the name to the name of an existing function, or defining a function named &#39;tokenize&#39;. - undefined_function", "kind": "error"}'>The package exports its engine file but <code>hide</code>s the helper <code>tokenize</code>. The app imports only <code>package:fake_llm/fake_llm.dart</code>, so <code>tokenize</code> simply doesn&#39;t exist for it (line 8 of the app).</li>
+          <li data-state='{"file": "app: lib/main.dart", "code": "import &#39;package:fake_llm/fake_llm.dart&#39;;\nimport &#39;package:fake_llm/src/engine.dart&#39; as internal;\n\nvoid main() {\n  final engine = FakeEngine();\n  print(engine.run(&#39;hello there&#39;));\n  print(engine.calls);\n  print(tokenize(&#39;a b&#39;));\n  print(internal.tokenize(&#39;a b&#39;));\n}", "hl": "2,9", "label": "dart analyze (in the app)", "out": "info - main.dart:2:8 - Import of a library in the &#39;lib/src&#39; directory of another package. Try importing a public library that exports this library, or removing the import. - implementation_imports", "kind": "run"}'>The app reaches around the barrel file and imports <code>src/engine.dart</code> directly. It compiles, and <code>internal.tokenize</code> works, but the analyzer flags it: the package may change that file in any release.</li>
+          <li data-state='{"file": "package fake_llm", "code": "// fake_llm: lib/src/engine.dart\nclass FakeEngine {\n  // …\n  @visibleForTesting\n  int calls = 0;", "hl": "3-4", "label": "dart analyze (in the app)", "out": "warning - main.dart:7:16 - The member &#39;calls&#39; can only be used within &#39;package:fake_llm/src/engine.dart&#39; or a test. - invalid_use_of_visible_for_testing_member", "kind": "run"}'><code>calls</code> must be public so the package&#39;s tests can check it, but it isn&#39;t meant for apps. <code>@visibleForTesting</code> (from <code>package:meta</code>) makes the analyzer warn anyone else who uses it.</li>
+          <li data-state='{"file": "package fake_llm", "code": "// fake_llm: lib/src/engine.dart\n  @Deprecated(&#39;Use generate() instead. Will be removed in 2.0.0.&#39;)\n  List&lt;String&gt; run(String prompt) =&gt; generate(prompt);\n\n  List&lt;String&gt; generate(String prompt) { … }", "hl": "2", "label": "dart analyze (in the app)", "out": "info - main.dart:6:16 - &#39;run&#39; is deprecated and shouldn&#39;t be used. Use generate() instead. Will be removed in 2.0.0. Try replacing the use of the deprecated member with the replacement. - deprecated_member_use", "kind": "run"}'>The package renamed <code>run</code> to <code>generate</code>, but keeps <code>run</code> working and marks it <code>@Deprecated</code>. Users see your message, with the replacement and when it will go away, and have time to update before the next major version.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="options">Options classes: immutable, <code>const</code>, <code>copyWith</code></h2>
+    <p>A function with ten parameters is hard to call and harder to change. The package groups generation settings into one class, <code>GenerationOptions</code>, and every method takes <code>options:</code>. The pattern:</p>
+    <ul>
+      <li><strong>All fields <code>final</code></strong> and the class marked <code>@immutable</code>: an options object can be shared, cached and sent to an isolate without anyone changing it underneath you. If a field isn't final, the analyzer warns: <code>must_be_immutable</code>.</li>
+      <li><strong>A <code>const</code> constructor with named parameters and defaults</strong>: <code>const GenerationOptions(maxNewTokens: 128)</code> reads well, and a new parameter with a default doesn't break any caller.</li>
+      <li><strong>Named constructors as presets</strong>: <code>GenerationOptions.precise()</code> says what it's for.</li>
+      <li><strong><code>copyWith</code></strong> to change one field and keep the rest.</li>
+    </ul>
+    <p><code>copyWith</code> has a trap with nullable fields. It uses <code>??</code> to mean "not given, keep the old value", so it can't tell "not given" from "set it to null". We ran it:</p>
+<pre data-lang="dart"><code>const base = FakeOptions(stopAt: 'END');
+print(base.copyWith(maxTokens: 8));  // FakeOptions(maxTokens: 8, stopAt: END)
+print(base.copyWith(stopAt: null));  // FakeOptions(maxTokens: 64, stopAt: END)  ← still END!</code></pre>
+    <p>The package solves this with an extra flag, <code>clearGrammar</code> (see below).</p>
+
+    <h2 id="docs">dartdoc comments</h2>
+    <p>Comments that start with <code>///</code> are documentation. Your editor shows them on hover, and <code>dart doc</code> turns them into the API website. Names in square brackets, like <code>[maxNewTokens]</code>, become links. Every public name deserves one: what it does, the units, the special values (<code>0</code> means "until end-of-turn").</p>
+
+    <h2 id="semver">Version numbers that mean something</h2>
+    <p>Dart packages use <a class="term" href="../glossary.html#term-semver">semantic versioning</a>: <code>MAJOR.MINOR.PATCH</code>.</p>
+    <table>
+      <thead><tr><th>Change</th><th>From 1.4.2 to</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td>Breaking</td><td><code>2.0.0</code></td><td>Some existing code may stop compiling or behave differently</td></tr>
+        <tr><td>New feature</td><td><code>1.5.0</code></td><td>New things added; existing code keeps working</td></tr>
+        <tr><td>Fix</td><td><code>1.4.3</code></td><td>Behaviour fixed, API unchanged</td></tr>
+      </tbody>
+    </table>
+    <p>An app usually depends on <code>^1.4.2</code>, which means "the range of all versions from 1.4.2 to 2.0.0, not including 2.0.0" (pub docs). That's why a breaking change <em>must</em> bump the major number: it keeps apps from picking it up by accident. Before 1.0.0, the Dart community shifts everything down one place: 0.1.2 → 0.2.0 is breaking. The package is at <code>0.3.0-beta.1</code>, and its CHANGELOG warns: "Pre-1.0.0 versions … may introduce breaking changes between beta releases."</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: breaking or not?</h2>
+      <p class="lead">Your package is at 1.4.2. For each change, pick the kind of release it needs. The tricky ones were checked with <code>dart analyze</code>, and several are real changes from the package's CHANGELOG.</p>
+      <div data-widget="semver-sorter">
+        <script type="application/json">
+{"from":"1.4.2","items":[
+ {"t": "Add a new preset constructor <code>FakeOptions.brief()</code>.", "a": "minor", "why": "New API; nothing existing changes. Like <code>GenerationOptions.precise()</code>."},
+ {"t": "Rename the public method <code>run()</code> to <code>generate()</code>.", "a": "major", "why": "Every app that calls <code>run()</code> stops compiling. Add <code>generate()</code>, keep <code>run()</code> as <code>@Deprecated</code> in a minor release, and remove it in the next major."},
+ {"t": "Fix a bug inside a helper in <code>lib/src/</code> that isn't exported. No public signature changes.", "a": "patch", "why": "Users can't see the helper, so only behaviour improves."},
+ {"t": "Add a new value <code>npu</code> to a public <code>enum Backend { cpu, gpu }</code>.", "a": "major", "why": "Apps that <code>switch</code> over <code>Backend</code> get <code>non_exhaustive_switch_expression</code>: \"The type 'Backend' isn't exhaustively matched by the switch cases since it doesn't match the pattern 'Backend.npu'.\" Adding a subclass to a public <code>sealed</code> class breaks in the same way."},
+ {"t": "Add an optional named parameter <code>{String punctuation = '!'}</code> to <code>greet()</code> in a <code>final class</code>.", "a": "minor", "why": "Nobody outside your package can extend or implement a <code>final</code> class (module 04), so only callers matter, and their calls still compile. This is one reason the package makes its data classes <code>final</code>."},
+ {"t": "Add a method <code>countTokens()</code> to a public <code>abstract interface class Engine</code>.", "a": "major", "why": "Callers are fine, but every app class that <code>implements Engine</code> fails: \"Missing concrete implementation of 'Engine.countTokens'.\" Interfaces are for implementing, so they can't grow without a major version."},
+ {"t": "Improve the <code>///</code> doc comments of three public methods.", "a": "patch", "why": "Documentation only. (Some teams don't release for this at all.)"},
+ {"t": "Stop exporting <code>Utf8StreamDecoder</code> from the main library file.", "a": "major", "why": "Removing a name from the public API breaks anyone who used it. The package did exactly this in 0.3.0 and listed it under \"Breaking changes (migration)\"."},
+ {"t": "Add an optional named parameter <code>{String punctuation = '!'}</code> to <code>greet()</code> in a class that apps may <code>extend</code>.", "a": "major", "why": "Callers still work, but an app subclass that overrides <code>greet(String name)</code> now gets <code>invalid_override</code>: \"'Polite.greet' … isn't a valid override of 'Base.greet'\"."}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The whole public entry file (the dartdoc example at the top is trimmed):</p>
+<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="9-10"><code>/// bitnet_flutter_ai — run Microsoft BitNet b1.58 2B-4T locally on device.
+/// …
+library;
+
+export 'src/cache/model_cache.dart';
+export 'src/device/device_inspector.dart';
+export 'src/device/device_profile.dart';
+export 'src/diagnostics/bitnet_log.dart';
+export 'src/engine/bitnet_engine.dart'
+    hide TurnStopDetector, Utf8StreamDecoder, kBitNetTurnStopMarkers;
+export 'src/engine/generation_options.dart';
+export 'src/exceptions/bitnet_exception.dart';
+export 'src/model/bitnet_model_info.dart';
+export 'src/rag/asset_knowledge_source.dart';
+export 'src/rag/bitnet_rag.dart';
+export 'src/rag/bm25.dart';
+export 'src/rag/knowledge_source.dart';
+export 'src/rag/text_chunker.dart';
+export 'src/session/bitnet_session.dart';
+export 'src/session/json_shape.dart';</code></pre>
+      <p>And the options class (some fields trimmed):</p>
+<pre data-lang="dart" data-file="lib/src/engine/generation_options.dart" data-hl="13,14,17,21,23,34,46,52"><code>/// How a single generation is decoded.
+///
+/// Two presets cover almost every app:
+///
+/// * [GenerationOptions.new] (the default) — light stochastic sampling with a
+///   repetition penalty. Right for chat, advice and summaries; small ternary
+///   models loop under pure greedy decoding.
+/// * [GenerationOptions.precise] — greedy, no penalty. Right for structured
+///   output (pair it with a [grammar]) and for anything that must be
+///   reproducible.
+///
+/// Instances are immutable and sendable across isolates.
+@immutable
+final class GenerationOptions {
+  /// Upper bound on generated tokens. `0` means "until end-of-turn or the
+  /// context window is full".
+  final int maxNewTokens;
+  // …
+  /// Optional GBNF grammar (root rule `root`) the output must match — see
+  /// `JsonShape.toGbnf` for a ready-made JSON grammar. `null` = unconstrained.
+  final String? grammar;
+  // …
+  const GenerationOptions({
+    this.maxNewTokens = 512,
+    this.temperature = 0.7,
+    // …
+    this.grammar,
+    this.stop = const [],
+    this.addBos = true,
+  });
+
+  /// Greedy, deterministic decoding with no repetition penalty — for
+  /// extraction, classification and other structured output.
+  const GenerationOptions.precise({
+    this.maxNewTokens = 256,
+    // …
+  })  : temperature = 0,
+        // …
+        seed = 0;
+
+  // …
+  GenerationOptions copyWith({
+    int? maxNewTokens,
+    // …
+    String? grammar,
+    bool clearGrammar = false,
+    // …
+  }) =&gt;
+      GenerationOptions(
+        maxNewTokens: maxNewTokens ?? this.maxNewTokens,
+        // …
+        grammar: clearGrammar ? null : (grammar ?? this.grammar),
+        // …
+      );
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>hide TurnStopDetector, Utf8StreamDecoder, kBitNetTurnStopMarkers</code>: the module 05 decoder is public inside <code>bitnet_engine.dart</code> (so the package's tests can import it from <code>src/</code>) but not exported to users. The CHANGELOG lists this as a breaking change of 0.3.0.</li>
+        <li>The class comment explains <em>when</em> to use each preset, not just what the fields are.</li>
+        <li><code>@immutable final class</code> with only <code>final</code> fields and <code>const</code> constructors: safe to share and to send to the worker isolate ("sendable across isolates").</li>
+        <li><code>clearGrammar</code> is the fix for the <code>copyWith</code> null trap: <code>copyWith(clearGrammar: true)</code> removes the grammar.</li>
+        <li>The CHANGELOG's migration list shows API design paying off: one <code>options:</code> parameter replaced <code>maxNewTokens:</code>/<code>addBos:</code> on several methods, so future settings won't need new parameters everywhere.</li>
+      </ol>
+      <p>The package also uses <code>@visibleForTesting</code> on <code>NativeEngine.withBackend(…)</code>, a constructor that lets tests plug in a fake backend (module 09).</p>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Putting code directly in <code>lib/</code> next to the entry file. Every file there is public API.<span class="fix">Put code in <code>lib/src/</code> and export what users need from one entry file.</span></li>
+        <li>Exporting a whole file "for now". Every public name in it becomes something you can't change without a major version.<span class="fix">Use <code>hide</code> (or <code>show</code>) and keep helpers unexported.</span></li>
+        <li>A <code>copyWith</code> with <code>??</code> on a nullable field. Users can't clear it.<span class="fix">Add a <code>clearX</code> flag like <code>clearGrammar</code>.</span></li>
+        <li>Removing or renaming something in a minor release because "nobody uses it".<span class="fix">Deprecate first (<code>@Deprecated('Use … instead.')</code>), remove in the next major, and list it in the CHANGELOG.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Turn your fake LLM into a package: <code>dart create -t package fake_llm</code>. Put an immutable <code>FakeOptions</code> (fields <code>maxTokens</code> and a nullable <code>stopAt</code>, a <code>brief()</code> preset, and a <code>copyWith</code> that can clear <code>stopAt</code>) and a <code>FakeEngine</code> in <code>lib/src/</code>. The engine uses a <code>tokenize</code> helper that must not be exported. Write dartdoc for every public name, and try it from <code>example/</code>.</p>
+      <details class="reveal"><summary>Hint 1</summary><p><code>dart pub add meta</code> gives you <code>@immutable</code> in a plain Dart package (Flutter re-exports it from <code>foundation.dart</code>).</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p><code>export 'src/engine.dart' hide tokenize;</code></p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="lib/fake_llm.dart"><code>/// A fake LLM for learning: one engine, one options class.
+library;
+
+export 'src/engine.dart' hide tokenize;
+export 'src/options.dart';</code></pre>
+<pre data-lang="dart" data-file="lib/src/options.dart"><code>import 'package:meta/meta.dart';
+
+/// How a fake generation runs.
+@immutable
+final class FakeOptions {
+  /// Maximum number of tokens to produce.
+  final int maxTokens;
+
+  /// Text that ends generation early (not included). `null` = never stop early.
+  final String? stopAt;
+
+  const FakeOptions({this.maxTokens = 64, this.stopAt});
+
+  /// Short answers that end at the first full stop.
+  const FakeOptions.brief()
+      : maxTokens = 16,
+        stopAt = '.';
+
+  /// A copy with the given fields replaced. Pass `clearStopAt: true` to
+  /// remove [stopAt] (passing `stopAt: null` keeps the old value).
+  FakeOptions copyWith({int? maxTokens, String? stopAt, bool clearStopAt = false}) =&gt;
+      FakeOptions(
+        maxTokens: maxTokens ?? this.maxTokens,
+        stopAt: clearStopAt ? null : (stopAt ?? this.stopAt),
+      );
+
+  @override
+  String toString() =&gt; 'FakeOptions(maxTokens: $maxTokens, stopAt: $stopAt)';
+}</code></pre>
+<pre data-lang="dart" data-file="lib/src/engine.dart"><code>import 'options.dart';
+
+/// Splits [text] into tokens. Internal: not exported.
+List&lt;String&gt; tokenize(String text) =&gt; text.split(' ');
+
+/// A pretend language model that answers by echoing the prompt.
+final class FakeEngine {
+  /// Options used when [generate] is called without its own.
+  final FakeOptions defaults;
+
+  const FakeEngine({this.defaults = const FakeOptions()});
+
+  /// Returns the tokens of the reply to [prompt].
+  List&lt;String&gt; generate(String prompt, {FakeOptions? options}) {
+    final o = options ?? defaults;
+    final out = &lt;String&gt;[];
+    for (final t in tokenize(prompt).take(o.maxTokens)) {
+      if (t == o.stopAt) break;
+      out.add(t);
+    }
+    return out;
+  }
+}</code></pre>
+<pre data-lang="dart" data-file="example/fake_llm_example.dart"><code>import 'package:fake_llm/fake_llm.dart';
+
+void main() {
+  const engine = FakeEngine();
+  print(engine.generate('one two . three'));
+  print(engine.generate('one two . three', options: const FakeOptions.brief()));
+  final o = const FakeOptions.brief().copyWith(maxTokens: 2);
+  print(o);
+  print(o.copyWith(clearStopAt: true));
+}</code></pre>
+<pre data-lang="text"><code>[one, two, ., three]
+[one, two]
+FakeOptions(maxTokens: 2, stopAt: .)
+FakeOptions(maxTokens: 2, stopAt: null)</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux (<code>dart analyze</code>: no issues).</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"Why does the package <code>hide Utf8StreamDecoder</code> in its entry file?",
+  "options":[
+   {"t":"It's an internal helper; exporting it would make it public API that can't change without a major version","ok":true,"why":"Its tests still use it by importing from <code>src/</code>, which is fine inside the package."},
+   {"t":"Because it doesn't work on the web","why":"It's plain Dart and works everywhere. The reason is API surface."},
+   {"t":"To make the app smaller","why":"Hiding a name doesn't change what is compiled; it only controls what users can name."}]},
+ {"q":"An app imports <code>package:fake_llm/src/engine.dart</code>. What happens?",
+  "options":[
+   {"t":"A compile error","why":"It compiles. Privacy of <code>src/</code> is a convention."},
+   {"t":"It compiles; the analyzer reports <code>implementation_imports</code> for code in the app's <code>lib/</code>","ok":true,"why":"\"Import of a library in the 'lib/src' directory of another package.\" The app can break on any update."},
+   {"t":"Pub refuses to download the package","why":"Pub doesn't check imports."}]},
+ {"q":"<code>options.copyWith(stopAt: null)</code> with a typical <code>??</code>-based <code>copyWith</code> gives…",
+  "options":[
+   {"t":"A copy with <code>stopAt</code> removed","why":"<code>null ?? this.stopAt</code> is the old value. That's the trap."},
+   {"t":"A compile error","why":"Passing <code>null</code> to a nullable parameter is allowed."},
+   {"t":"A copy with the old <code>stopAt</code> still set","ok":true,"why":"We printed it: <code>stopAt: END</code> survived. The package adds <code>clearGrammar</code> for this."}]},
+ {"q":"Your package is at 2.3.1. You add a value to a public enum. Next version?",
+  "options":[
+   {"t":"3.0.0","ok":true,"why":"Exhaustive switches over the enum in apps stop compiling, so it's breaking."},
+   {"t":"2.4.0","why":"It looks like adding a feature, but <code>non_exhaustive_switch_expression</code> breaks users' code."},
+   {"t":"2.3.2","why":"A patch must not change the API at all."}]},
+ {"q":"What does <code>@visibleForTesting</code> do when an app uses that member?",
+  "options":[
+   {"t":"The member is removed from release builds","why":"It's only an annotation for the analyzer; nothing is removed."},
+   {"t":"The analyzer warns: the member \"can only be used within\" its library \"or a test\"","ok":true,"why":"<code>invalid_use_of_visible_for_testing_member</code>, a warning; the code still compiles."},
+   {"t":"It throws at runtime","why":"There's no runtime check."}]},
+ {"q":"An app depends on <code>fake_llm: ^1.4.2</code>. Which version can <code>pub upgrade</code> pick?",
+  "options":[
+   {"t":"2.0.0","why":"<code>^1.4.2</code> excludes 2.0.0: that's the point of a major bump."},
+   {"t":"1.4.1","why":"The range starts at 1.4.2."},
+   {"t":"1.9.0","ok":true,"why":"Anything from 1.4.2 up to, but not including, 2.0.0."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Code lives in <code>lib/src/</code>; one entry file exports the public API, with <code>hide</code>/<code>show</code> to keep helpers out.</li>
+        <li>Options classes: <code>@immutable</code>, <code>final</code> fields, <code>const</code> constructors with named defaults, presets, and a <code>copyWith</code> that can clear nullable fields.</li>
+        <li>Document every public name with <code>///</code>; mark test-only members <code>@visibleForTesting</code> and old ones <code>@Deprecated</code>.</li>
+        <li>Breaking → major, feature → minor, fix → patch. Adding to enums, sealed classes or interfaces users implement is breaking.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/semver-sorter.js"></script>
+</body>
+</html>

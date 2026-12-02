@@ -28,6 +28,8 @@
       <dd>Marks a function as an asynchronous generator. It returns a Stream; each yield adds one value. The body starts when the stream is listened to.</dd>
       <dt id="term-backpressure">Backpressure</dt>
       <dd>Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield.</dd>
+      <dt id="term-barrel-file">Barrel file</dt>
+      <dd>A library file that only contains export lines, gathering a package's public API into one import, like lib/bitnet_flutter_ai.dart.</dd>
       <dt id="term-broadcast-stream">Broadcast stream</dt>
       <dd>A stream that allows any number of listeners. Each listener only gets events added after it started listening.</dd>
       <dt id="term-class-modifier">Class modifier</dt>
@@ -56,6 +58,8 @@
       <dd>What a person sees as one character, which can be several runes (for example a family emoji). Counted with the characters package.</dd>
       <dt id="term-handshake">Handshake (isolates)</dt>
       <dd>The start-up exchange in which a new worker isolate sends its own SendPort back, so both sides can send messages to each other.</dd>
+      <dt id="term-immutable">Immutable</dt>
+      <dd>An object whose fields can't change after it is created. Marked with @immutable; all fields final. Safe to share and to send to isolates.</dd>
       <dt id="term-isolate">Isolate</dt>
       <dd>A Dart worker with its own memory and its own event loop. Isolates can't see each other's variables; they talk by sending messages.</dd>
       <dt id="term-jank">Jank</dt>
@@ -74,6 +78,8 @@
       <dd>Syntax that checks a value's shape and pulls parts of it into variables, as in final (ok, hash) = result; or case Token(:final text).</dd>
       <dt id="term-plugin">Plugin</dt>
       <dd>A package that also contains platform-specific code (for Android, iOS, Linux, the web …) next to its Dart code.</dd>
+      <dt id="term-public-api">Public API</dt>
+      <dd>Everything users of a package can name: the classes, functions and fields its entry file exports. Changing it can break their code.</dd>
       <dt id="term-receive-port">ReceivePort / SendPort</dt>
       <dd>A ReceivePort is an isolate's inbox: a stream of incoming messages. Its sendPort is the address other isolates use to send to it.</dd>
       <dt id="term-record">Record</dt>
@@ -88,6 +94,8 @@
       <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
       <dt id="term-sealed">sealed</dt>
       <dd>A class modifier: all direct subtypes must be in the same library. The class can't be created itself, and a switch over it must handle every subtype.</dd>
+      <dt id="term-semver">Semantic versioning</dt>
+      <dd>MAJOR.MINOR.PATCH version numbers: major for breaking changes, minor for new features, patch for fixes. ^1.4.2 allows anything below 2.0.0.</dd>
       <dt id="term-stack-trace">Stack trace</dt>
       <dd>The list of function calls that led to a throw, with file and line numbers. Get it with catch (e, st); keep it with rethrow.</dd>
       <dt id="term-stream">Stream</dt>

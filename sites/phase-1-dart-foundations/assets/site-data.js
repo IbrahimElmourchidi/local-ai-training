@@ -22,7 +22,7 @@ window.SITE = {
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50 },
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40 },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35 },
-    { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45, soon: true },
+    { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45 },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60, soon: true }
   ],
   /* Keep in step with glossary.html (same ids, same definitions). */
@@ -65,7 +65,11 @@ window.SITE = {
     { id: "exception", term: "Exception", def: "Something thrown for an expected failure (no network, corrupt file) that callers should catch and handle. Dart's base type is Exception." },
     { id: "error-type", term: "Error (Dart type)", def: "Something thrown for a bug, such as RangeError or TypeError: a failure the programmer should have avoided. Fix the code instead of catching it." },
     { id: "stack-trace", term: "Stack trace", def: "The list of function calls that led to a throw, with file and line numbers. Get it with catch (e, st); keep it with rethrow." },
-    { id: "rethrow", term: "rethrow", def: "Inside a catch block, passes the same exception on to the caller with its original stack trace." }
+    { id: "rethrow", term: "rethrow", def: "Inside a catch block, passes the same exception on to the caller with its original stack trace." },
+    { id: "public-api", term: "Public API", def: "Everything users of a package can name: the classes, functions and fields its entry file exports. Changing it can break their code." },
+    { id: "barrel-file", term: "Barrel file", def: "A library file that only contains export lines, gathering a package's public API into one import, like lib/bitnet_flutter_ai.dart." },
+    { id: "semver", term: "Semantic versioning", def: "MAJOR.MINOR.PATCH version numbers: major for breaking changes, minor for new features, patch for fixes. ^1.4.2 allows anything below 2.0.0." },
+    { id: "immutable", term: "Immutable", def: "An object whose fields can't change after it is created. Marked with @immutable; all fields final. Safe to share and to send to isolates." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -113,6 +117,11 @@ window.SITE = {
     { title: "M07 · try, on, catch, rethrow, finally", url: "learn/07-errors.html#toolkit", text: "try on catch stack trace rethrow finally" },
     { title: "M07 · Errors in futures and streams", url: "learn/07-errors.html#async-errors", text: "await unawaited future error stream onError addError throwWithStackTrace" },
     { title: "M07 · Which exception? (try it)", url: "learn/07-errors.html#try", text: "BitNetDownloadException HashMismatch NotLoaded UnsupportedDevice Isolate PromptTooLong LibraryLoad" },
-    { title: "M07 · BitNetException hierarchy", url: "learn/07-errors.html#package", text: "sealed BitNetException bitnet_exception.dart _MsgError" }
+    { title: "M07 · BitNetException hierarchy", url: "learn/07-errors.html#package", text: "sealed BitNetException bitnet_exception.dart _MsgError" },
+    { title: "M08 · lib/ vs lib/src/", url: "learn/08-api-design.html#layout", text: "lib src private public export show hide barrel" },
+    { title: "M08 · What the analyzer tells your users", url: "learn/08-api-design.html#walkthrough", text: "implementation_imports visibleForTesting Deprecated undefined" },
+    { title: "M08 · Options classes and copyWith", url: "learn/08-api-design.html#options", text: "immutable const copyWith null clearGrammar GenerationOptions" },
+    { title: "M08 · Semantic versioning", url: "learn/08-api-design.html#semver", text: "major minor patch caret breaking change pubspec version" },
+    { title: "M08 · Breaking or not? (try it)", url: "learn/08-api-design.html#try", text: "breaking change enum sealed interface override semver sorter" }
   ]
 };

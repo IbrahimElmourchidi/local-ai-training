@@ -180,3 +180,17 @@ button.us-gap:hover::after, button.us-gap:focus-visible::after { content: ""; po
 .ep-yes { color: var(--ok); }
 .ep-no { color: var(--bad); }
 .ep-nav { margin-top: .6rem; }
+
+/* semver-sorter (M08) */
+.ss-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ss-reset { margin-left: auto; }
+.ss-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .55rem; counter-reset: ss; }
+.ss-item { border: 1px solid var(--border); border-left: 3px solid var(--border); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--surface-2); }
+.ss-item.ss-ok { border-left-color: var(--ok); }
+.ss-item.ss-no { border-left-color: var(--bad); }
+.ss-change { margin: 0 0 .45rem; }
+.ss-btns { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ss-btns .btn:disabled { opacity: 1; cursor: default; }
+.ss-btns .btn.ss-right { border-color: var(--ok); background: var(--ok-soft); }
+.ss-btns .btn.ss-picked:not(.ss-right) { border-color: var(--bad); text-decoration: line-through; }
+.ss-why { margin-top: .45rem; font-size: .93rem; outline: none; }
