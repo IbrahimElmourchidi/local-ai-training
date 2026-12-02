@@ -336,15 +336,16 @@ th { color: var(--muted); font-weight: 600; font-size: .9em; }
 
 /* Callouts */
 .callout {
-  border: 1px solid var(--border); border-left: 4px solid var(--accent);
-  background: var(--surface); border-radius: var(--radius-sm);
+  --c: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
+  background: color-mix(in srgb, var(--c) 7%, var(--surface)); border-radius: var(--radius-sm);
   padding: .85rem 1rem; margin: 0 0 1.25rem;
 }
 .callout > :last-child { margin-bottom: 0; }
 .callout-title { display: block; font-weight: 650; margin-bottom: .25rem; }
-.callout.note { border-left-color: var(--accent); }
-.callout.tip  { border-left-color: var(--ok);  background: color-mix(in srgb, var(--ok) 6%, var(--surface)); }
-.callout.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
+.callout.note { --c: var(--accent); }
+.callout.tip  { --c: var(--ok); }
+.callout.warn { --c: var(--warn); }
 .callout.note .callout-title::before { content: "ℹ "; }
 .callout.tip  .callout-title::before { content: "✓ "; color: var(--ok); }
 .callout.warn .callout-title::before { content: "⚠ "; color: var(--warn); }
@@ -366,7 +367,7 @@ th { color: var(--muted); font-weight: 600; font-size: .9em; }
   font: 700 .85rem/1 var(--mono);
   background: var(--accent-soft); color: var(--accent-ink);
 }
-.card[data-kind="why"]       { border-left: 4px solid var(--accent); }
+.card[data-kind="why"]       { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .card[data-kind="package"] .card-icon  { background: var(--surface-2); color: var(--text); }
 .card[data-kind="mistakes"] .card-icon { background: var(--bad-soft); color: var(--bad); }
 .card[data-kind="exercise"] .card-icon { background: var(--warn-soft); color: var(--warn); }

@@ -58,6 +58,9 @@
   shared/README.
 - Headless Chrome needs focus emulation for clipboard writes and focus
   events; with it, copy and tooltips work.
+- Design lint flagged side-bar accent borders (callouts, "Why this
+  matters" card): replaced with a tinted full border + tinted background
+  (type still shown by the title icon). Text contrast re-measured ≥12:1.
 - Lowered-contrast tokens raised: light `--ok` → `#137a51`, `--syn-com` in
   both themes.
 
