@@ -96,6 +96,22 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 - status: applied
 - closed: 2026-12-02 (session 03)
 
+
+### N-005 — How do big AI services keep the chat history? Vectors?
+- date: 2026-12-02 · source: chat
+- where: follow-up to N-004 (learn/00-welcome.html#whole-chat, BitNetSession)
+- user's words:
+  > I think the frontier AI models are using somethig like vectors (I am not sure) to keep the history? what does big AI like glm, deepseek do to manage the session?
+- type: missing · scope: local · priority: P3
+- action: answered in chat (stateless chat APIs resend the full message list;
+  server-side prefix/KV caching; the KV cache is the "vectors"; app-level
+  memory via summaries or embedding search). Page change deferred: the user
+  asked to pause tutorial edits and focus on the BitNetSession issue. Candidate
+  home: a later phase module on KV cache / sessions.
+- files: —
+- lesson: —
+- status: open
+
 ---
 
 <!-- Entry template — copy below this line for each note
