@@ -18,7 +18,7 @@ window.SITE = {
     { n: 1, slug: "01-futures", title: "Futures & async/await", subtitle: "One thread, many waits: the event loop", level: "beginner", minutes: 45 },
     { n: 2, slug: "02-streams", title: "Streams", subtitle: "Values that arrive one by one, like tokens from a model", level: "beginner", minutes: 60 },
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75 },
-    { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45, soon: true },
+    { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45 },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50, soon: true },
     { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40, soon: true },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35, soon: true },
@@ -48,7 +48,12 @@ window.SITE = {
     { id: "backpressure", term: "Backpressure", def: "Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield." },
     { id: "receive-port", term: "ReceivePort / SendPort", def: "A ReceivePort is an isolate's inbox: a stream of incoming messages. Its sendPort is the address other isolates use to send to it." },
     { id: "main-isolate", term: "Main isolate", def: "The isolate your program starts on. In a Flutter app it runs the UI, so long work there drops frames." },
-    { id: "handshake", term: "Handshake (isolates)", def: "The start-up exchange in which a new worker isolate sends its own SendPort back, so both sides can send messages to each other." }
+    { id: "handshake", term: "Handshake (isolates)", def: "The start-up exchange in which a new worker isolate sends its own SendPort back, so both sides can send messages to each other." },
+    { id: "class-modifier", term: "Class modifier", def: "A keyword before class (abstract, base, interface, final, sealed) that limits whether other libraries may construct, extend or implement it." },
+    { id: "sealed", term: "sealed", def: "A class modifier: all direct subtypes must be in the same library. The class can't be created itself, and a switch over it must handle every subtype." },
+    { id: "record", term: "Record", def: "A value that groups a few fields without declaring a class, such as (bool, String) or ({String os, int cores}). Compared by contents." },
+    { id: "pattern", term: "Pattern", def: "Syntax that checks a value's shape and pulls parts of it into variables, as in final (ok, hash) = result; or case Token(:final text)." },
+    { id: "exhaustive", term: "Exhaustiveness", def: "The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value." }
   ],
   search: [
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
@@ -76,6 +81,11 @@ window.SITE = {
     { title: "M03 · Isolate.spawn and ports", url: "learn/03-isolates.html#spawn", text: "Isolate.spawn ReceivePort SendPort handshake worker" },
     { title: "M03 · Message protocol and request ids", url: "learn/03-isolates.html#protocol", text: "message classes request id reply port cancel" },
     { title: "M03 · Shutting down a worker", url: "learn/03-isolates.html#shutdown", text: "close port kill onExit onError" },
-    { title: "M03 · Isolate.run vs spawn vs compute", url: "learn/03-isolates.html#compare", text: "compute web isolates not supported" }
+    { title: "M03 · Isolate.run vs spawn vs compute", url: "learn/03-isolates.html#compare", text: "compute web isolates not supported" },
+    { title: "M04 · Class modifiers table", url: "learn/04-modern-types.html#modifiers", text: "abstract base interface final sealed construct extend implement" },
+    { title: "M04 · Which modifier?", url: "learn/04-modern-types.html#try", text: "choose class modifier builder" },
+    { title: "M04 · Sealed classes and exhaustive switch", url: "learn/04-modern-types.html#sealed", text: "sealed exhaustive switch expression non_exhaustive_switch_expression wildcard" },
+    { title: "M04 · Records and destructuring", url: "learn/04-modern-types.html#records", text: "record tuple destructure named fields $1" },
+    { title: "M04 · Enums with fields", url: "learn/04-modern-types.html#enums", text: "enhanced enum const constructor fields" }
   ]
 };

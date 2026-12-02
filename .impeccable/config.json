@@ -92,6 +92,24 @@
         ],
         "createdAt": "2026-12-02T13:00:00.000Z",
         "reason": "Shared approved type scale (h1 38.4px, h2 23.2px, h3 18.4px, body 16px, measured); scanner can't resolve core.css; session 2026-12-02 #03"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "sites/phase-1-dart-foundations/learn/04-modern-types.html"
+        ],
+        "createdAt": "2026-12-02T13:00:00.000Z",
+        "reason": "Claude measured: every text node in headless Chrome is >=4.5:1 in both themes (scanner can't resolve CSS custom properties); session 2026-12-02 #03"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "sites/phase-1-dart-foundations/learn/04-modern-types.html"
+        ],
+        "createdAt": "2026-12-02T13:00:00.000Z",
+        "reason": "Shared approved type scale (h1 38.4px, h2 23.2px, h3 18.4px, body 16px, measured); scanner can't resolve core.css; session 2026-12-02 #03"
       }
     ]
   }

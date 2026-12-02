@@ -30,12 +30,16 @@
       <dd>Letting a slow consumer slow down the producer, instead of piling up unread values. With Dart streams: pause the subscription; an async* producer waits at yield.</dd>
       <dt id="term-broadcast-stream">Broadcast stream</dt>
       <dd>A stream that allows any number of listeners. Each listener only gets events added after it started listening.</dd>
+      <dt id="term-class-modifier">Class modifier</dt>
+      <dd>A keyword before class (abstract, base, interface, final, sealed) that limits whether other libraries may construct, extend or implement it.</dd>
       <dt id="term-completer">Completer</dt>
       <dd>A dart:async object that creates a Future you complete yourself later, with complete(value) or completeError(error). Used to turn callbacks into futures.</dd>
       <dt id="term-ffi">dart:ffi</dt>
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
       <dt id="term-event-loop">Event loop</dt>
       <dd>The loop that runs Dart code: it takes one piece of work from a queue (microtasks first, then events such as timers, I/O and taps), runs it to the end, then takes the next.</dd>
+      <dt id="term-exhaustive">Exhaustiveness</dt>
+      <dd>The compiler's check that a switch handles every possible case, such as every subtype of a sealed class or every enum value.</dd>
       <dt id="term-future">Future</dt>
       <dd>An object for one value (or error) that will be available later. An async function returns one; await waits for it.</dd>
       <dt id="term-handshake">Handshake (isolates)</dt>
@@ -52,12 +56,18 @@
       <dd>A small job on the microtask queue. The event loop runs every waiting microtask before it takes the next event.</dd>
       <dt id="term-package">Package</dt>
       <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
+      <dt id="term-pattern">Pattern</dt>
+      <dd>Syntax that checks a value's shape and pulls parts of it into variables, as in final (ok, hash) = result; or case Token(:final text).</dd>
       <dt id="term-plugin">Plugin</dt>
       <dd>A package that also contains platform-specific code (for Android, iOS, Linux, the web …) next to its Dart code.</dd>
       <dt id="term-receive-port">ReceivePort / SendPort</dt>
       <dd>A ReceivePort is an isolate's inbox: a stream of incoming messages. Its sendPort is the address other isolates use to send to it.</dd>
+      <dt id="term-record">Record</dt>
+      <dd>A value that groups a few fields without declaring a class, such as (bool, String) or ({String os, int cores}). Compared by contents.</dd>
       <dt id="term-sdk">SDK</dt>
       <dd>Software development kit: the tools you build with. The Flutter SDK includes the full Dart SDK.</dd>
+      <dt id="term-sealed">sealed</dt>
+      <dd>A class modifier: all direct subtypes must be in the same library. The class can't be created itself, and a switch over it must handle every subtype.</dd>
       <dt id="term-stream">Stream</dt>
       <dd>A sequence of values that arrive over time, one by one, usually followed by a done event.</dd>
       <dt id="term-stream-controller">StreamController</dt>

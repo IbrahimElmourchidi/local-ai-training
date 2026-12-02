@@ -110,3 +110,21 @@
 .mp-bad { color: var(--bad); font-style: normal; }
 .mp-n { display: inline-block; min-width: 1.6rem; font: .7rem var(--mono); color: var(--muted); }
 .it-fb { background: var(--muted); opacity: .55; border-radius: 2px; padding: 0; }
+
+/* code-steps widget (M04+) */
+.cs-wrap { display: grid; gap: .6rem; }
+.cs-code { margin: 0; }
+.cs-code[data-name]:not([data-name=""])::before { content: attr(data-name); display: block; font: .75rem var(--mono); color: var(--muted); margin-bottom: .4rem; }
+.cs-out { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--code-bg); padding: .5rem .7rem; }
+.cs-out.cs-error { border-color: var(--bad); }
+.cs-out.cs-ok { border-color: var(--ok); }
+.cs-label { font: .75rem var(--mono); color: var(--muted); margin-bottom: .25rem; }
+.cs-text { margin: 0; padding: 0; background: none; border: 0; font: .84rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* modifier-builder widget (M04) */
+.mb-set { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .8rem .7rem; margin: 0 0 .6rem; }
+.mb-set legend { font-size: .9rem; color: var(--muted); padding: 0 .3rem; }
+.mb-set label, .mb-sealed { display: block; margin: .3rem 0; font-size: .95rem; }
+.mb-sealed { margin-bottom: .7rem; }
+.mb-out p { margin: .3rem 0; font-family: var(--font); }
+.mb-answer code { font-size: 1.05rem; color: var(--accent-ink); }

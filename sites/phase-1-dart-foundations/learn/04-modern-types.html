@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modern Dart types: class modifiers, records, patterns · Phase 1</title>
+<meta name="description" content="Read and use sealed, final, base, interface and abstract classes; records and destructuring; switch expressions that the compiler checks for completeness; enums with fields.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="04-modern-types">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Modern Dart types: class modifiers, records, patterns</h1>
+      <p class="subtitle">Sealed results, tuples without classes, and exhaustive switches.</p>
+      <p data-module-meta><span>Prerequisites: <a href="03-isolates.html">Isolates</a> (for the message examples)</span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Open any file of the package and you'll meet words like <code>sealed class</code>, <code>abstract interface class</code> and <code>final class</code>, types like <code>(bool, String)</code>, and <code>switch</code> expressions with <code>=&gt;</code>. These features came in Dart 3. They let a package say exactly how its classes may be used, and let the compiler prove that every kind of message or error is handled. This module teaches you to read and write them.</p>
+    </section>
+
+    <h2 id="modifiers">Class modifiers: who may do what</h2>
+    <p>A <a class="term" href="../glossary.html#term-class-modifier">class modifier</a> is a word before <code>class</code> that limits what <em>other libraries</em> may do with it. A library is, roughly, one Dart file. Three things can be allowed or forbidden:</p>
+    <ul>
+      <li><strong>construct</strong>: create an instance, <code>MyClass()</code>;</li>
+      <li><strong>extend</strong>: <code>class X extends MyClass</code>, inheriting its code;</li>
+      <li><strong>implement</strong>: <code>class X implements MyClass</code>, promising the same methods without inheriting the code.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Modifier</th><th>Construct</th><th>Extend</th><th>Implement</th><th>In the package</th></tr></thead>
+      <tbody>
+        <tr><td><em>(none)</em></td><td>✓</td><td>✓</td><td>✓</td><td><code>class _InferenceWorker</code></td></tr>
+        <tr><td><code>abstract</code></td><td>✗</td><td>✓</td><td>✓</td><td></td></tr>
+        <tr><td><code>base</code></td><td>✓</td><td>✓</td><td>✗</td><td></td></tr>
+        <tr><td><code>interface</code></td><td>✓</td><td>✗</td><td>✓</td><td></td></tr>
+        <tr><td><code>abstract interface</code></td><td>✗</td><td>✗</td><td>✓</td><td><code>BitNetEngine</code>, <code>InferenceBackend</code></td></tr>
+        <tr><td><code>final</code></td><td>✓</td><td>✗</td><td>✗</td><td><code>TokenEvent</code>, the <code>_Msg…</code> classes</td></tr>
+        <tr><td><code>abstract final</code></td><td>✗</td><td>✗</td><td>✗</td><td><code>ModelCache</code> (static members only)</td></tr>
+        <tr><td><code>sealed</code></td><td>✗</td><td>✗</td><td>✗</td><td><code>BitNetException</code></td></tr>
+      </tbody>
+    </table>
+    <p>The table describes code in <em>other</em> libraries. Inside its own library, a class can still be extended and implemented; only <code>abstract</code> forbids construction everywhere. The compiler enforces all of it. Real messages from <code>dart analyze</code> when another library breaks the rules:</p>
+<pre data-lang="text"><code>The class 'Token' can't be extended outside of its library because it's a final class.
+The class 'Backend' can't be extended outside of its library because it's an interface class.
+The class 'Engine' can't be implemented outside of its library because it's a base class.
+The class 'Failure' can't be extended, implemented, or mixed in outside of its library because it's a sealed class.
+Abstract classes can't be instantiated.</code></pre>
+    <p>Why would a package want this? Every way a user can extend or implement your class is something you must keep working in every future version. A <code>final</code> class can gain fields and methods without breaking anyone. An <code>interface</code> class lets users write their own implementation (a fake for tests) without depending on yours.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: which modifier?</h2>
+      <p class="lead">Tick what code outside your library may do, and see the modifier that allows exactly that.</p>
+      <div data-widget="modifier-builder"></div>
+    </section>
+
+    <h2 id="sealed">Sealed classes and exhaustive switches</h2>
+    <p>A <a class="term" href="../glossary.html#term-sealed"><code>sealed</code></a> class says: "my direct subtypes are all in this file, and there will be no others." It can't be created itself (it's implicitly abstract). Because the compiler knows the complete list of subtypes, it can check that a <code>switch</code> handles every one of them. That check is called <strong>exhaustiveness</strong>.</p>
+    <p>A <strong>switch expression</strong> produces a value: each case is a <em>pattern</em>, then <code>=&gt;</code>, then the result. A pattern like <code>Token(:final text)</code> checks the type <em>and</em> pulls the field out into a variable called <code>text</code>.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: the compiler finds the missing case</h2>
+      <p class="lead">A message protocol like the one from module 03, as a sealed family. Every output below is real <code>dart analyze</code> or <code>dart run</code> output (Dart 3.14.0).</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{"file": "bin/messages.dart", "code": "sealed class WorkerMsg {}\n\nfinal class Token extends WorkerMsg {\n  final String text;\n  Token(this.text);\n}\n\nfinal class Done extends WorkerMsg {\n  final int count;\n  Done(this.count);\n}\n\nString show(WorkerMsg m) =&gt; switch (m) {\n      Token(:final text) =&gt; &#39;token \"$text\"&#39;,\n      Done(:final count) =&gt; &#39;finished after $count tokens&#39;,\n    };\n\nvoid main() =&gt; print(show(Token(&#39;Hi&#39;)));", "hl": "1,13-16", "out": "No issues found!", "kind": "ok"}'>A sealed <code>WorkerMsg</code> with two subtypes. The switch expression has one case per subtype, so the analyzer is satisfied. Note there is no <code>default</code>.</li>
+          <li data-state='{"file": "bin/messages.dart", "code": "sealed class WorkerMsg {}\n\nfinal class Token extends WorkerMsg {\n  final String text;\n  Token(this.text);\n}\n\nfinal class Done extends WorkerMsg {\n  final int count;\n  Done(this.count);\n}\n\nfinal class Failed extends WorkerMsg {\n  final String reason;\n  Failed(this.reason);\n}\n\nString show(WorkerMsg m) =&gt; switch (m) {\n      Token(:final text) =&gt; &#39;token \"$text\"&#39;,\n      Done(:final count) =&gt; &#39;finished after $count tokens&#39;,\n    };\n\nvoid main() =&gt; print(show(Token(&#39;Hi&#39;)));", "hl": "13-16", "out": "error - bin/messages.dart:18:29 - The type &#39;WorkerMsg&#39; isn&#39;t exhaustively matched by the switch cases since it doesn&#39;t match the pattern &#39;Failed()&#39;. Try adding a wildcard pattern or cases that match &#39;Failed()&#39;. - non_exhaustive_switch_expression", "kind": "error"}'>Someone adds a third kind of message, <code>Failed</code>, but forgets the switch. The analyzer now refuses the program and names the missing case. Without <code>sealed</code>, this bug would only show up at runtime.</li>
+          <li data-state='{"file": "bin/messages.dart", "code": "sealed class WorkerMsg {}\n\nfinal class Token extends WorkerMsg {\n  final String text;\n  Token(this.text);\n}\n\nfinal class Done extends WorkerMsg {\n  final int count;\n  Done(this.count);\n}\n\nfinal class Failed extends WorkerMsg {\n  final String reason;\n  Failed(this.reason);\n}\n\nString show(WorkerMsg m) =&gt; switch (m) {\n      Token(:final text) =&gt; &#39;token \"$text\"&#39;,\n      Done(:final count) =&gt; &#39;finished after $count tokens&#39;,\n      Failed(:final reason) =&gt; &#39;failed: $reason&#39;,\n    };\n\nvoid main() {\n  for (final m in [Token(&#39;Hi&#39;), Done(3), Failed(&#39;model crashed&#39;)]) {\n    print(show(m));\n  }\n}", "hl": "21", "out": "token \"Hi\"\nfinished after 3 tokens\nfailed: model crashed", "kind": "run", "label": "dart run"}'>Add the case, and it compiles and runs. <code>Failed(:final reason)</code> checks the type and pulls out the field in one go.</li>
+          <li data-state='{"file": "bin/messages.dart", "code": "sealed class WorkerMsg {}\n\nfinal class Token extends WorkerMsg {\n  final String text;\n  Token(this.text);\n}\n\nfinal class Done extends WorkerMsg {\n  final int count;\n  Done(this.count);\n}\n\nfinal class Failed extends WorkerMsg {\n  final String reason;\n  Failed(this.reason);\n}\n\nString show(WorkerMsg m) =&gt; switch (m) {\n      Token(:final text) =&gt; &#39;token \"$text\"&#39;,\n      _ =&gt; &#39;something else&#39;,\n    };\n\nvoid main() =&gt; print(show(Token(&#39;Hi&#39;)));", "hl": "20", "out": "No issues found!", "kind": "ok"}'>The trap: a wildcard <code>_</code> case also makes the switch complete. But now <code>Done</code> and <code>Failed</code> both fall into it, and the next new subtype will too, with no warning at all. Prefer listing every case.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="records">Records: several values without a class</h2>
+    <p>A <a class="term" href="../glossary.html#term-record">record</a> groups a few values into one, without writing a class. Its type lists the field types in parentheses. Fields can be positional, named, or both:</p>
+<pre data-lang="dart"><code>(bool, String) verify(String expected, String actual) =&gt;
+    (expected == actual, actual);
+
+({String os, int cores}) platform() =&gt; (os: 'linux', cores: 8);</code></pre>
+    <p>To use a record, <strong>destructure</strong> it: a pattern on the left takes it apart into variables. Read positional fields as <code>$1</code>, <code>$2</code>, or named ones by name:</p>
+<pre data-lang="dart"><code>final (ok, hash) = verify('abc', 'abd');
+print('ok=$ok hash=$hash');            // ok=false hash=abd
+
+final p = platform();
+print('${p.os} with ${p.cores} cores'); // linux with 8 cores
+
+final (:os, :cores) = platform();       // named fields into variables
+print('$os/$cores');                    // linux/8</code></pre>
+    <p>Records compare by their contents: <code>(1, 'a') == (1, 'a')</code> is <code>true</code>. Use them for small, local results, such as returning two things from a function. When a type travels through your public API or needs methods, a class is still the better choice.</p>
+
+    <h2 id="enums">Enums with fields</h2>
+    <p>An enum is a fixed set of named values. Since Dart 2.17, an enum can also have fields, a constructor and methods (an "enhanced enum"). Its constructor must be <code>const</code>:</p>
+<pre data-lang="dart"><code>enum Quant {
+  i2s(bitsPerWeight: 2, ternary: true),
+  q4km(bitsPerWeight: 4, ternary: false);
+
+  const Quant({required this.bitsPerWeight, required this.ternary});
+  final int bitsPerWeight;
+  final bool ternary;
+}
+
+print('${Quant.i2s.name}: ${Quant.i2s.bitsPerWeight} bits'); // i2s: 2 bits</code></pre>
+    <p>Enums are also checked for exhaustiveness: a <code>switch</code> over an enum must cover every value.</p>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: which tool for which job?</h2>
+      <table>
+        <thead><tr><th>You need…</th><th>Use</th><th>Example in the package</th></tr></thead>
+        <tbody>
+          <tr><td>A fixed set of simple choices</td><td><code>enum</code></td><td><code>enum PromptStatus { ok, aborted }</code></td></tr>
+          <tr><td>Choices that each carry different data, handled with <code>switch</code></td><td><code>sealed class</code> + <code>final</code> subclasses</td><td><code>BitNetException</code> and its subclasses</td></tr>
+          <tr><td>Two or three values returned together, used right away</td><td>record</td><td><code>Future&lt;(bool, String)&gt; _verifySha256(…)</code></td></tr>
+          <tr><td>A contract with several implementations</td><td><code>abstract interface class</code></td><td><code>BitNetEngine</code> (native and web engines)</td></tr>
+          <tr><td>A data class users read but never subclass</td><td><code>final class</code></td><td><code>TokenEvent</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The base of every error the package throws is sealed:</p>
+<pre data-lang="dart" data-file="lib/src/exceptions/bitnet_exception.dart" data-hl="2,13,18"><code>/// Base exception for all bitnet_flutter_ai errors.
+sealed class BitNetException implements Exception {
+  final String message;
+  const BitNetException(this.message);
+
+  @override
+  String toString() =&gt; 'BitNetException($runtimeType): $message';
+}
+
+// …
+
+/// The current platform is not supported (e.g. Safari without WASM threads).
+final class BitNetUnsupportedPlatformException extends BitNetException {
+  const BitNetUnsupportedPlatformException(super.message);
+}
+
+/// The native shared library could not be loaded (DynamicLibrary.open failed).
+final class BitNetLibraryLoadException extends BitNetException {
+  const BitNetLibraryLoadException(super.message);
+}</code></pre>
+      <p>The interface the inference isolate drives, with an enum and a final data class next to it:</p>
+<pre data-lang="dart" data-file="lib/src/engine/inference_backend.dart" data-hl="1,11,15"><code>abstract interface class InferenceBackend {
+  /// Loads the model and creates the context. Throws `BitNetInitException`.
+  void init(String modelPath, {required int nCtx, required int nThreads});
+  // …
+  /// Produces the next token, or `null` at end-of-turn / context full / abort.
+  NextToken? nextToken();
+  // …
+}
+
+/// Outcome of [InferenceBackend.feedPrompt].
+enum PromptStatus { ok, aborted }
+
+/// One generated token: its raw UTF-8 bytes (possibly a fragment of a
+/// multi-byte character) and the model's log-probability for it.
+final class NextToken {
+  final Uint8List bytes;
+  final double logprob;
+  const NextToken(this.bytes, this.logprob);
+}</code></pre>
+      <p>A record as the argument of the worker's entry function, destructured on the first line, and a switch expression over an enum:</p>
+<pre data-lang="dart" data-file="lib/src/engine/engine_native.dart"><code>void _workerEntry((SendPort, InferenceBackendFactory) args) {
+  final (mainPort, factory) = args;
+  _InferenceWorker(mainPort, factory);
+}</code></pre>
+<pre data-lang="dart" data-file="lib/src/session/chat_templates.dart"><code>String _roleTag(ChatRole r) =&gt; switch (r) {
+      ChatRole.system =&gt; 'system',
+      ChatRole.user =&gt; 'user',
+      ChatRole.assistant =&gt; 'assistant',
+    };</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>Because <code>BitNetException</code> is sealed, an app can <code>switch</code> over the error it caught, and the compiler tells it when a case is missing (module 07).</li>
+        <li>Every subclass is <code>final</code>: apps can catch and read them, but can't invent new ones that the package doesn't know about.</li>
+        <li><code>InferenceBackend</code> is an interface so tests can swap in a fake backend (module 09); the comment above it says exactly that.</li>
+        <li><code>Isolate.spawn</code> passes one argument, so two values travel as a record, <code>(SendPort, InferenceBackendFactory)</code>.</li>
+        <li><code>_roleTag</code> has no <code>default</code>: add a fourth <code>ChatRole</code> and the compiler points at this switch.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Adding a wildcard case <code>_ =&gt; …</code> to a switch over a sealed type. When a new subtype is added later, the analyzer says nothing (we checked: <code>No issues found!</code>), and the new case silently gets the generic answer.<span class="fix">List every subtype. Let the compiler tell you when one is missing.</span></li>
+        <li>Expecting <code>sealed</code> to work across files. Subclassing a sealed class from another library is an error: <code>can't be extended, implemented, or mixed in outside of its library</code>.<span class="fix">Keep the whole sealed family in one file (or use <code>part</code> files).</span></li>
+        <li>Making a public class with no modifier "to keep things simple". Users subclass it, and later changes to it break their code.<span class="fix">Default to <code>final class</code> for data, <code>abstract interface class</code> for contracts; open up only on purpose.</span></li>
+        <li>Returning a big record from a public API, like <code>(String, int, bool, double)</code>. Callers must remember what <code>$3</code> means.<span class="fix">Use named fields, or a small <code>final class</code>, when a type leaves your file.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Take the worker messages from module 03's exercise (<code>Token</code>, <code>Done</code>) and add <code>Failed(reason)</code>. Model them as a sealed family, and write <code>String show(WorkerMsg m)</code> with a switch expression. Give <code>Done</code> with a count of 0 its own message. Check that removing a case makes <code>dart analyze</code> report an error.</p>
+      <details class="reveal"><summary>Hint 1</summary><p><code>sealed class WorkerMsg {}</code>, then <code>final class Token extends WorkerMsg { … }</code> and so on, in the same file.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>A pattern can check a field's value: <code>Done(count: 0) =&gt; …</code>. Put it <em>before</em> the general <code>Done(:final count)</code> case: cases are tried top to bottom.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/messages.dart"><code>sealed class WorkerMsg {}
+
+final class Token extends WorkerMsg {
+  final String text;
+  Token(this.text);
+}
+
+final class Done extends WorkerMsg {
+  final int count;
+  Done(this.count);
+}
+
+final class Failed extends WorkerMsg {
+  final String reason;
+  Failed(this.reason);
+}
+
+String show(WorkerMsg m) =&gt; switch (m) {
+      Token(:final text) =&gt; 'token "$text"',
+      Done(count: 0) =&gt; 'finished, nothing produced',
+      Done(:final count) =&gt; 'finished after $count tokens',
+      Failed(:final reason) =&gt; 'failed: $reason',
+    };
+
+void main() {
+  for (final m in [Token('Hi'), Done(0), Done(12), Failed('model crashed')]) {
+    print(show(m));
+  }
+}</code></pre>
+<pre data-lang="text"><code>token "Hi"
+finished, nothing produced
+finished after 12 tokens
+failed: model crashed</code></pre>
+        <p class="muted">Tested with Dart 3.14.0 on Linux; <code>dart analyze</code> reports no issues, and an error when the <code>Failed</code> case is removed.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q": "In your app (another library), you write <code>class MyError extends BitNetInitException {}</code>. What happens?", "options": [{"t": "It works: exceptions are meant to be extended", "why": "Not this one. The package made it <code>final</code>."}, {"t": "A compile error: it's a <code>final</code> class, so it can't be extended outside its library", "ok": true, "why": "<code>final</code> forbids extending and implementing outside the package. That keeps the error family closed."}, {"t": "It compiles, but throws at runtime", "why": "Modifier rules are checked by the compiler, before the program runs."}]},
+ {"q": "Which modifier lets other packages implement your class, but not extend it or reuse its code?", "options": [{"t": "<code>base</code>", "why": "<code>base</code> is the opposite: extend yes, implement no."}, {"t": "<code>final</code>", "why": "<code>final</code> forbids both."}, {"t": "<code>interface</code>", "ok": true, "why": "Implement yes, extend no. Add <code>abstract</code> if it shouldn't be created directly either, like <code>BitNetEngine</code>."}]},
+ {"q": "A sealed class <code>Shape</code> has subtypes <code>Circle</code> and <code>Square</code>. What does the analyzer say about this?", "code": "double area(Shape s) => switch (s) {\n  Circle(:final r) => 3.14 * r * r,\n};", "options": [{"t": "An error: the switch doesn't exhaustively match <code>Shape</code>, because <code>Square()</code> is missing", "ok": true, "why": "The compiler knows every subtype of a sealed class, so it can tell that one is missing."}, {"t": "Nothing; a <code>Square</code> would throw at runtime", "why": "For sealed types the check happens at compile time."}, {"t": "A warning, but the code runs", "why": "A non-exhaustive switch expression is an error, not a warning."}]},
+ {"q": "What does this print?", "code": "final (ok, hash) = (false, 'abd');\nprint('$ok $hash');", "options": [{"t": "<code>(false, abd)</code>", "why": "The record was taken apart into two variables; neither is a record."}, {"t": "<code>false abd</code>", "ok": true, "why": "The pattern <code>(ok, hash)</code> destructures the record into two variables."}, {"t": "A compile error: records can't be destructured", "why": "Destructuring is the usual way to read a record."}]},
+ {"q": "You add a third value to the package's <code>enum PromptStatus { ok, aborted }</code>. What happens to code with a <code>switch</code> over it that has no <code>default</code>?", "options": [{"t": "Nothing changes", "why": "Enum switches are checked for completeness too."}, {"t": "The new value is treated like the first one", "why": "Dart never guesses. Unhandled cases are compile errors in a switch expression."}, {"t": "The compiler reports every switch that doesn't handle the new value", "ok": true, "why": "That's the benefit of avoiding <code>default</code> and wildcards: every place to update is found for you."}]},
+ {"q": "Why does the package declare <code>ModelCache</code> as <code>abstract final class</code>?", "options": [{"t": "Because it only has static members, nobody should create, extend or implement it", "ok": true, "why": "<code>abstract</code> stops construction; <code>final</code> stops subtyping. It's a namespace for static methods like <code>ModelCache.ensureModel</code>."}, {"t": "So it can be extended by apps that need custom caching", "why": "<code>final</code> forbids extending outside the package."}, {"t": "Because sealed classes can't have static methods", "why": "They can. <code>sealed</code> just isn't the point here."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Class modifiers decide what other libraries may construct, extend or implement; the compiler enforces them.</li>
+        <li><code>final</code> for data, <code>abstract interface</code> for contracts, <code>sealed</code> for a closed family of cases.</li>
+        <li>A switch over a sealed class or enum must cover every case; avoid <code>_</code> so the compiler can find missing ones.</li>
+        <li>Records group a few values without a class; destructure them with patterns.</li>
+        <li>Enums can carry fields with a <code>const</code> constructor.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/modifier-builder.js"></script>
+</body>
+</html>
