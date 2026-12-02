@@ -162,6 +162,10 @@ Dark theme is the default; light theme is fully supported.
 }
 ```
 
+The full, contrast-checked token set (light `--ok/--bad/--warn`,
+`--accent-ink` for accent-coloured text, `--on-accent`, syntax colours) lives
+in `shared/core.css`; see decision D-010.
+
 Phase accents (set as `--phase-accent` in each `site.css`):
 
 | Phase | Accent | Why |

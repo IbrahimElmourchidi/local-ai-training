@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAGE TITLE · Phase N</title>
+<meta name="description" content="ONE SENTENCE">
+<!-- Applies the saved theme before first paint (no flash). Keep on every page. -->
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<!--
+  Minimal page for any new page of a site. Paths below are for a page at the
+  site root (index.html, glossary.html …). For a page in learn/, use "../"
+  instead of "" in every path and data-root="../".
+  Module pages: copy shared/sample-module.html instead (it has every section).
+  Pages without a module list (home, capstone …) may drop <nav data-sidebar>
+  and use <div class="layout no-sidebar">.
+  Every h2/h3 needs a stable id (the Notes panel points at it).
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/core/core.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-root="./" data-page="PAGE-KEY">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">PAGE TITLE</h1>
+    <p>…</p>
+    <h2 id="first-section">First section</h2>
+    <p>…</p>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="YYYY-MM-DD"></footer>
+
+<script src="assets/site-data.js"></script>
+<script src="assets/core/core.js"></script>
+</body>
+</html>

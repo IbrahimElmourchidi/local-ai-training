@@ -19,10 +19,10 @@ Update this file at the end of every session.
 
 | Item | Status |
 |---|---|
-| `shared/core.css` (tokens, layout, components) | todo |
-| `shared/core.js` (sidebar, search, tabs, stepper, quiz, progress, theme, **notes panel + export**) | todo |
-| `shared/sample-module.html` (every component, used for design approval) | todo |
-| Design approved by user | todo |
+| `shared/core.css` (tokens, layout, components) | drafted (2026-12-02, browser-tested) |
+| `shared/core.js` (sidebar, search, tabs, stepper, quiz, progress, theme, **notes panel + export**) | drafted (2026-12-02, browser-tested) |
+| `shared/sample-module.html` (every component, used for design approval) + `sample-home.html`, `page-skeleton.html` | drafted |
+| Design approved by user | **waiting** |
 | `sites/index.html` hub linking all 7 sites | todo |
 
 ## Phase 1 — Dart Foundations for Plugin Authors

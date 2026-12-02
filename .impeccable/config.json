@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "shared/sample-home.html"
+        ],
+        "createdAt": "2026-12-02T09:55:58.454Z",
+        "reason": "Claude measured: rendered contrast in headless Chrome is >=4.5:1 for all text in both themes (scanner can't resolve CSS custom properties); session 2026-12-02 #03"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "shared/sample-module.html"
+        ],
+        "createdAt": "2026-12-02T09:55:58.460Z",
+        "reason": "Claude measured: rendered contrast in headless Chrome is >=4.5:1 for all text in both themes (scanner can't resolve CSS custom properties); session 2026-12-02 #03"
+      }
+    ]
+  }
+}

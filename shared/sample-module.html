@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streams — design sample · Phase 1</title>
+<meta name="description" content="Design sample showing every shared component.">
+<!-- Applies the saved theme before first paint (no flash). Keep on every page. -->
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<!--
+  DESIGN SAMPLE (shared/). Copy source for new module pages.
+  In a real site, at sites/<site>/learn/NN-slug.html, change:
+    core.css               -> ../assets/core/core.css   (+ ../assets/site.css)
+    sample-site-data.js    -> ../assets/site-data.js
+    core.js                -> ../assets/core/core.js
+    sample-widgets.js      -> ../assets/widgets/<name>.js
+    data-root="./"         -> data-root="../"
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="core.css">
+</head>
+<body data-root="./" data-page="learn" data-module="02-streams">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Streams</h1>
+      <p class="subtitle">Values that arrive one by one, like tokens from a model.</p>
+      <p data-module-meta><span>Prerequisites: <a href="#">Futures &amp; async/await</a></span></p>
+    </header>
+
+    <aside class="callout warn">
+      <span class="callout-title">Design sample</span>
+      <p>This page shows every component with placeholder content so you can judge the look. It isn't the real Streams lesson.</p>
+    </aside>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>A language model doesn't hand you the whole answer at once. It produces one piece of text at a time. The package gives those pieces to your app as a <a class="term" href="glossary.html#term-stream">stream</a>, so your UI can show each word as soon as it exists.</p>
+    </section>
+
+    <h2 id="what-is-a-stream">What a stream is</h2>
+    <p>A <a class="term" href="glossary.html#term-future">Future</a> gives you one value later. A <strong>stream</strong> gives you many values later, one after another, and then tells you it's done.</p>
+    <aside class="callout note">
+      <span class="callout-title">Note</span>
+      <p>Hover or focus a dotted term to see its glossary definition.</p>
+    </aside>
+
+    <h2 id="producing">Producing a stream with <code>async*</code></h2>
+    <p>Mark a function <a class="term" href="glossary.html#term-async-star"><code>async*</code></a> and it returns a <code>Stream</code>. Each <code>yield</code> sends one value into it. Highlighted lines are the ones to read first.</p>
+<pre data-lang="dart" data-file="bin/fake_tokens.dart" data-hl="3,7,12"><code>import 'dart:io';
+
+Stream&lt;String&gt; fakeTokens(String text) async* {
+  for (final word in text.split(' ')) {
+    // Pretend the model needs time to think.
+    await Future.delayed(const Duration(milliseconds: 150));
+    yield '$word ';
+  }
+}
+
+Future&lt;void&gt; main() async {
+  await for (final token in fakeTokens('Hello from a tiny model')) {
+    stdout.write(token);
+  }
+}</code></pre>
+    <p>Run it in a terminal:</p>
+<pre data-lang="bash"><code># inside a project made with: dart create -t console fake_tokens
+dart run</code></pre>
+    <aside class="callout tip">
+      <span class="callout-title">Tip</span>
+      <p>Select any sentence on this page and click <strong>✎ Note</strong> to leave a note on exactly that spot. You can also press <kbd>n</kbd>.</p>
+    </aside>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough<span class="sim-badge">Simulation</span></h2>
+      <p class="lead">Follow two words through the program above. Simplified: real timings and scheduling details are left out.</p>
+      <div data-stepper="token-stream">
+        <ol class="steps">
+          <li data-state='{"producer":"not started","pipe":[],"screen":"","active":""}'>Calling <code>fakeTokens()</code> creates the stream. Nothing in the <code>async*</code> body runs yet: it waits for a listener.</li>
+          <li data-state='{"producer":"body starts → await Future.delayed(150 ms)","pipe":[],"screen":"","active":"producer"}'><code>await for</code> starts listening. Now the body runs and waits on the delay.</li>
+          <li data-state='{"producer":"yield &#39;Hello &#39;","pipe":["Hello "],"screen":"","active":"pipe"}'><code>yield</code> sends <code>'Hello '</code> into the stream as a data event.</li>
+          <li data-state='{"producer":"await Future.delayed(150 ms)","pipe":[],"screen":"Hello ","active":"screen"}'>The loop in <code>main()</code> receives it and writes it. The producer waits for the next word.</li>
+          <li data-state='{"producer":"yield &#39;from &#39;","pipe":["from "],"screen":"Hello ","active":"pipe"}'>The next word goes into the stream.</li>
+          <li data-state='{"producer":"loop ended → function returns","pipe":["done"],"screen":"Hello from a tiny model ","active":"pipe"}'>Skipping ahead: after the last word the function returns, which closes the stream with a <em>done</em> event.</li>
+          <li data-state='{"producer":"finished","pipe":[],"screen":"Hello from a tiny model ","active":"screen"}'><code>await for</code> ends when the stream is done, and <code>main()</code> carries on after the loop.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself</h2>
+      <p class="lead">Type text and see its UTF-8 bytes. This runs in your browser; Dart's <code>utf8.encode</code> gives the same bytes for ordinary text.</p>
+      <div data-widget="utf8-bytes" data-config='{"initial":"héllo 👋"}'></div>
+    </section>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: <code>await for</code> vs <code>listen</code></h2>
+      <div class="tabs" data-tabs data-label="Ways to consume a stream">
+        <div data-tab="await for">
+<pre data-lang="dart"><code>await for (final t in stream) {
+  stdout.write(t);
+}
+print('done'); // runs after the stream ends</code></pre>
+          <p>Reads like a normal loop. The surrounding <code>async</code> function waits here until the stream is done.</p>
+        </div>
+        <div data-tab="listen">
+<pre data-lang="dart"><code>final sub = stream.listen(
+  (t) =&gt; stdout.write(t),
+  onDone: () =&gt; print('done'),
+);
+// code here runs immediately</code></pre>
+          <p>Returns a <code>StreamSubscription</code> right away. You can pause, resume or cancel it later.</p>
+        </div>
+        <div data-tab="Side by side">
+          <table>
+            <thead><tr><th>Question</th><th><code>await for</code></th><th><code>listen</code></th></tr></thead>
+            <tbody>
+              <tr><td>Blocks the function?</td><td>Waits until done</td><td>No, returns at once</td></tr>
+              <tr><td>Cancel early</td><td><code>break</code></td><td><code>sub.cancel()</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The package's text API is a stream. It takes the stream of token events and maps each event to its text:</p>
+<pre data-lang="dart" data-file="lib/src/engine/bitnet_engine.dart" data-hl="8"><code>/// Text-only convenience over [BitNetEngine.generateTokens].
+extension BitNetEngineText on BitNetEngine {
+  /// Streams the completion of [prompt] as text chunks.
+  Stream&lt;String&gt; generate(
+    String prompt, {
+    GenerationOptions options = const GenerationOptions(),
+  }) =&gt;
+      generateTokens(prompt, options: options).map((e) =&gt; e.text);
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The return type is <code>Stream&lt;String&gt;</code>, the same shape as <code>fakeTokens</code>.</li>
+        <li><code>.map</code> makes a new stream; it doesn't wait for the model to finish.</li>
+        <li>It's an <em>extension</em>, so every engine gets <code>generate</code> for free.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Calling an <code>async*</code> function and expecting it to start working.<span class="fix">Nothing runs until something listens to the stream.</span></li>
+        <li>Writing <code>async</code> instead of <code>async*</code>.<span class="fix">You can only <code>yield</code> inside <code>async*</code>.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Change <code>fakeTokens</code> so the delay is a parameter, then print how many tokens arrived.</p>
+      <details class="reveal"><summary>Hint 1</summary><p>Add a named parameter with a default value: <code>{Duration delay = …}</code>.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>Keep a counter in <code>main()</code> and increase it inside the loop.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart"><code>Stream&lt;String&gt; fakeTokens(String text,
+    {Duration delay = const Duration(milliseconds: 150)}) async* {
+  for (final word in text.split(' ')) {
+    await Future.delayed(delay);
+    yield '$word ';
+  }
+}
+
+Future&lt;void&gt; main() async {
+  var count = 0;
+  await for (final token in fakeTokens('one two three')) {
+    stdout.write(token);
+    count++;
+  }
+  print('\n$count tokens');
+}</code></pre>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"<code>fakeTokens</code> is marked <code>async*</code>. What does calling it return?",
+  "options":[
+   {"t":"A <code>Stream&lt;String&gt;</code>","ok":true,"why":"An <code>async*</code> function always returns a stream; each <code>yield</code> adds one value."},
+   {"t":"A <code>Future&lt;String&gt;</code>","why":"That's what an <code>async</code> function (no star) returns: one value, once."},
+   {"t":"An <code>Iterable&lt;String&gt;</code>","why":"That's a <code>sync*</code> generator: values you pull, not events that arrive later."},
+   {"t":"Nothing until every word has been produced","why":"The stream is returned at once. Its values arrive later, one by one."}]},
+ {"q":"When does the body of an <code>async*</code> function start running?",
+  "options":[
+   {"t":"As soon as the function is called","why":"Calling it only creates the stream. Try step 1 of the walkthrough."},
+   {"t":"When something listens to the returned stream","ok":true,"why":"Listening (with <code>listen</code> or <code>await for</code>) starts the body."},
+   {"t":"When the first <code>yield</code> is reached","why":"The body has to be running already to reach a <code>yield</code>."}]},
+ {"q":"In the package, what does <code>.map((e) =&gt; e.text)</code> do?",
+  "code":"generateTokens(prompt, options: options).map((e) => e.text)",
+  "options":[
+   {"t":"Waits for every token, then joins their text","why":"That would be <code>join</code> or a fold; <code>map</code> handles each event as it comes."},
+   {"t":"Returns a new stream with each event's text","ok":true,"why":"<code>map</code> converts every data event and passes it on straight away."},
+   {"t":"Changes the original stream in place","why":"Streams aren't changed in place; <code>map</code> returns a new stream."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>A stream delivers many values over time, then a done event.</li>
+        <li><code>async*</code> + <code>yield</code> produce a stream; <code>await for</code> or <code>listen</code> consume it.</li>
+        <li>The package's <code>generate()</code> is a <code>Stream&lt;String&gt;</code>.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-02"></footer>
+
+<script src="sample-site-data.js"></script>
+<script src="core.js"></script>
+<script src="sample-widgets.js"></script>
+</body>
+</html>

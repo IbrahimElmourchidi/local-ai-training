@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dart Foundations for Plugin Authors — design sample home</title>
+<meta name="description" content="Design sample of a phase home page.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<!-- DESIGN SAMPLE of a phase home page (sites/<site>/index.html). -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="core.css">
+</head>
+<body data-root="./" data-page="home">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout no-sidebar">
+  <main id="main" class="content">
+    <section class="hero" aria-labelledby="top">
+      <p class="eyebrow">Phase 1 of 7</p>
+      <h1 id="top">Dart Foundations for Plugin Authors</h1>
+      <p class="lead">Async code, streams, isolates and clean APIs: the Dart you need before you touch native code. Every module ends in the real package.</p>
+      <div class="actions">
+        <a class="btn primary" href="sample-module.html">Start with module 00 →</a>
+        <a class="btn" href="#modules">See all modules</a>
+      </div>
+    </section>
+
+    <div data-progress-summary></div>
+
+    <h2 id="how">How you learn here</h2>
+    <div class="grid">
+      <div class="pillar"><span class="card-icon" aria-hidden="true">▶</span><h3 id="how-watch">Watch it step by step</h3><p>Guided walkthroughs animate the hard ideas one step at a time.</p></div>
+      <div class="pillar"><span class="card-icon" aria-hidden="true">&gt;_</span><h3 id="how-try">Try it yourself</h3><p>Simulators you can poke, and exercises to run on your own machine.</p></div>
+      <div class="pillar"><span class="card-icon" aria-hidden="true">{ }</span><h3 id="how-real">See the real code</h3><p>Each module shows where the idea lives in bitnet_flutter_ai.</p></div>
+    </div>
+
+    <h2 id="modules">Modules</h2>
+    <div data-module-list data-group></div>
+
+    <h2 id="explore">Explore</h2>
+    <div class="grid">
+      <a class="tile" href="#explore"><span class="card-icon" aria-hidden="true">&gt;_</span><h3 id="explore-playground">Playground</h3><p>Every simulator on one page.</p></a>
+      <a class="tile" href="#explore"><span class="card-icon" aria-hidden="true">≡</span><h3 id="explore-cheatsheet">Cheat sheet</h3><p>The whole phase on one page.</p></a>
+      <a class="tile" href="#explore"><span class="card-icon" aria-hidden="true">Aa</span><h3 id="explore-glossary">Glossary</h3><p>Every term, A–Z.</p></a>
+      <a class="tile" href="#explore"><span class="card-icon" aria-hidden="true">?</span><h3 id="explore-level">Find your level</h3><p>A short quiz that tells you where to start.</p></a>
+    </div>
+  </main>
+</div>
+
+<footer data-footer></footer>
+
+<script src="sample-site-data.js"></script>
+<script src="core.js"></script>
+</body>
+</html>

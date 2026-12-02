@@ -25,7 +25,8 @@ N+1 must be better than Phase N because of these notes.
    saves them as `inbox/YYYY-MM-DD-<anything>.md`.
 3. **By hand:** any Markdown file in `inbox/`.
 
-Inbox format (what the site exports; hand-written files may be looser):
+Inbox format (what the site exports; hand-written files may be looser). The site's
+export starts with one `<!-- notes exported … -->` comment line, then the list:
 
 ```markdown
 - page: learn/02-streams.html#broadcast
