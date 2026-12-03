@@ -161,6 +161,8 @@ button.us-gap:hover::after, button.us-gap:focus-visible::after { content: ""; po
 .pp-keep { color: var(--text); border-left: 3px solid var(--ok); padding-left: .5rem; }
 .pp-uses { display: block; font-family: var(--font); font-size: .8rem; color: var(--muted); }
 .pp-drop { color: var(--muted); }
+.pp-drops { display: grid; gap: .15rem; }
+.pp-skip .pp-file { font-family: var(--font); font-size: .85rem; color: var(--muted); }
 .pp-out p { margin: .3rem 0; font-family: var(--font); }
 .pp-bad strong { color: var(--bad); }
 .pp-good strong { color: var(--ok); }

@@ -214,7 +214,7 @@ class FakeEngine implements BitNetEngine {
     });</code></pre>
       <h3 id="package-notice">What to notice</h3>
       <ol class="notice">
-        <li><code>implements BitNetEngine</code>: the session can't tell the fake from the real engine.</li>
+        <li><code>implements BitNetEngine</code>: the session can't tell the fake from the real engine. The price: a class that <code>implements</code> an interface must write every member. When 0.4.0 added four members to <code>BitNetEngine</code> (<code>supportsCacheFiles</code>, <code>saveCache</code>, <code>loadCache</code>, <code>clearCache</code>), the fake had to add them too, as simple recorders (<code>cacheOps</code> lists the calls, <code>failLoad</code> makes loading fail).</li>
         <li>Knobs for each behaviour to test: <code>tokens</code>, <code>perToken</code> delay, <code>failAfter</code>.</li>
         <li>Recorders for assertions: <code>lastPrompt</code>, <code>lastOptions</code>, <code>prompts</code>, and <code>generatorTornDown</code>, set in <code>finally</code>, which proves that cancelling the subscription stopped the generator (module 02).</li>
         <li><code>await expectLater(…toList(), throwsA(…))</code>: <code>toList()</code> turns the stream into a future that fails with the stream's error, and the <code>await</code> makes sure the next line, <code>expect(session.history, isEmpty)</code>, runs after the failure.</li>
@@ -342,7 +342,7 @@ void main() {
    {"t":"So that code after it runs only once the stream has been checked","ok":true,"why":"Without it, the next line runs first: in step 4, <code>seen</code> was still <code>[]</code>."},
    {"t":"Without <code>await</code> the matcher is never checked","why":"<code>package:test</code> still waits for it and reports failures; we tested it. Order is the problem."},
    {"t":"<code>expectLater</code> only works in a <code>setUp</code>","why":"It works in any test body."}]},
- {"q":"Your session class creates its engine itself: <code>final engine = NativeEngine(model);</code> inside the constructor. What's the testing problem?",
+ {"q":"Your session class creates its engine itself: <code>final engine = BitNetEngine(model: model);</code> inside the constructor. What's the testing problem?",
   "options":[
    {"t":"None, tests can still run","why":"They'd load the real native library and model: slow, and impossible on a CI machine."},
    {"t":"Tests can't swap in a fake; the engine should be passed in (dependency injection)","ok":true,"why":"Like <code>BitNetSession(engine: …)</code>: tests pass a <code>FakeEngine</code>."},
@@ -380,7 +380,7 @@ void main() {
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-02"></footer>
+<footer data-footer data-reviewed="2026-12-03"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

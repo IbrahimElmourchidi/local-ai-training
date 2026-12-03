@@ -141,7 +141,7 @@ Walkthrough (▶), Try it (>_), Compare/Details (if any), Quiz focus, Exercise.
 - **Exercise:** write your own streaming UTF-8 decoder (or wrap
   `Utf8Decoder`) and test it with split emoji.
 
-### M06 — One codebase, many platforms: conditional imports · `06-conditional-imports` · Intermediate · 40
+### M06 — One codebase, many platforms: conditional imports · `06-conditional-imports` · Intermediate · 45
 - **Objectives:** write a conditional import/export with a stub; explain why
   `dart.library.js_interop` is preferred over `dart.library.html`; pick
   between compile-time selection and runtime checks (`kIsWeb`,
@@ -151,9 +151,14 @@ Walkthrough (▶), Try it (>_), Compare/Details (if any), Quiz focus, Exercise.
 - **Package anchors:** `lib/src/cache/model_cache.dart` lines ~10–12 (import
   of `cache_location_io.dart` / `cache_location_web.dart`);
   `lib/src/device/device_inspector.dart`, `device_profile.dart`,
-  `platform_info_impl.dart` / `platform_info_web.dart`.
-- **>_ Try it:** pick a target (Android / iOS / Linux / Web), and the widget
-  shows which files are compiled in and which are dropped.
+  `platform_info_impl.dart` / `platform_info_web.dart`. Since 0.4.0 also
+  the three-way `dart.library.ui` chain in `lib/src/engine/bitnet_engine.dart`
+  (`engine_factory_dart.dart` / `engine_web.dart` /
+  `engine_factory_flutter.dart`) and `lib/src/session/chat_store.dart`
+  (added 2026-12-03, D-014).
+- **>_ Try it:** pick a target (Android / iOS / Linux app / plain Dart / Web),
+  and the widget shows which files are compiled in and which are dropped;
+  also with the old `html` check and with `ui` checked first.
 - **Compare:** conditional import vs runtime `if (kIsWeb)`.
 - **Quiz focus:** why a `dart:ffi` import breaks a web build (corrected
   2026-12-02: `dart:io` compiles on dart2js and dart2wasm; its calls throw

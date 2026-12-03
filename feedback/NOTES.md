@@ -14,6 +14,9 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 | N-002 | 2026-12-02 | Phase 1 top bar (all pages) | design | global | P1 | applied | L-002 |
 | N-003 | 2026-12-02 | Notes panel (all pages) | widget | global | P2 | applied | — |
 | N-004 | 2026-12-02 | learn/00-welcome.html#layers | unclear | local | P2 | applied | — |
+| N-005 | 2026-12-02 | learn/00-welcome.html#whole-chat → appendix A2 | missing | local | P3 | applied | L-003 |
+| N-006 | 2026-12-02 | package (why Flutter?) → appendix A3 | missing | local | P3 | applied | L-003 |
+| N-007 | 2026-12-02 | learn/00-welcome.html#setup → appendix A1 | missing + idea | global | P2 | applied | L-003 |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -134,9 +137,16 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
   split into a pure-Dart core + Flutter plugin (package-work handover, Part
   B); an appendix written now would be out of date. Write it (as an appendix
   entry) once that lands.
-- files: —
+- update 2026-12-03: the package's 0.4.0-beta.1 (`26ad440`) added
+  `lib/bitnet_core.dart` (a Flutter-free entry file) rather than a separate
+  package. Tested: a plain Dart app installs and runs it with the Dart that
+  ships in Flutter; a standalone Dart SDK refuses it ("requires the Flutter
+  SDK"). Written up as appendix A3, linked from M00 and M08.
+- files: sites/phase-1-dart-foundations/appendix/dart-without-flutter.html,
+  learn/00-welcome.html#package, learn/08-api-design.html#package,
+  learn/06-conditional-imports.html#flutter-flag
 - lesson: L-003
-- status: open
+- status: applied
 
 
 ### N-007 — Why Dart 3.14 / Flutter 3.50 minimum? Put side topics in an appendix

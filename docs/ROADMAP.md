@@ -7,7 +7,7 @@ Update this file at the end of every session.
 
 | Phase | Site | Modules | Learner time (est.) | Status |
 |---|---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (475 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; site pages + capstone todo) |
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; matches package 0.4.0-beta.1 @ 26ad440; site pages + capstone todo) |
 | 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | todo |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | ~11.5 h (685 min) + capstone ~4 h ≈ 15.5 h | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | ~10 h (585 min) + capstone ~4 h ≈ 14 h | todo |
@@ -40,7 +40,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | M03 | Isolates | `learn/03-isolates.html` | Intermediate | 75 | done (2026-12-02; waiting for your review) |
 | M04 | Modern Dart types: class modifiers, records, patterns | `learn/04-modern-types.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
 | M05 | Bytes, UTF-8 and streaming text | `learn/05-bytes-utf8.html` | Intermediate | 50 | done (2026-12-02; waiting for your review) |
-| M06 | One codebase, many platforms: conditional imports | `learn/06-conditional-imports.html` | Intermediate | 40 | done (2026-12-02; waiting for your review) |
+| M06 | One codebase, many platforms: conditional imports | `learn/06-conditional-imports.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
 | M07 | Errors and exceptions as part of your API | `learn/07-errors.html` | Beginner | 35 | done (2026-12-02; waiting for your review) |
 | M08 | Designing a package API | `learn/08-api-design.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
 | M09 | Testing async Dart code | `learn/09-testing-basics.html` | Intermediate | 60 | done (2026-12-02; waiting for your review) |
@@ -52,7 +52,8 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | `learn/index.html` | done |
 | `playground.html` | todo |
 | `glossary.html` | drafted (grows with each module) |
-| `appendix/` (side topics, D-013) | started 2026-12-02: A1 SDK versions, A2 chat history at scale (waiting for your review) |
+| `appendix/` (side topics, D-013) | A1 SDK versions, A2 chat history at scale (both updated 2026-12-03 for 0.4.0), A3 using the package without Flutter (2026-12-03, N-006); all waiting for your review |
+| Package update to 0.4.0-beta.1 @ 26ad440 (D-014) | done 2026-12-03: M00, M02, M06 (+ widget), M08, M09, A1, A2 updated; A3 added; numbers re-measured with the real model |
 | `cheatsheet.html` | todo |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |

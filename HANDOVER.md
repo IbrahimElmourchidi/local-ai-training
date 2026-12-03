@@ -1,120 +1,106 @@
 # HANDOVER — read this first, rewrite it last
 
-_Last updated: 2026-12-02, end of session 04 (learner notes N-001–N-007,
-appendix system, handover for the package fixes)._
+_Last updated: 2026-12-03, end of session 05 (Phase 1 updated to the
+package's 0.4.0-beta.1; appendix A3)._
 
 ## Current state
 
 - Planning is complete: rules in `AGENTS.md`, specs in `docs/`, 7 curricula,
   the roadmap, the feedback system and the git repo.
-- **Shared design system** (D-010, D-011) is in `shared/`. Since session 04
-  it also supports **appendix pages** (D-013, `docs/SITE_SPEC.md` §4b):
-  - `SITE.appendix`;
-  - an "Appendix" section in the sidebar;
-  - the breadcrumb on appendix pages;
-  - search entries;
-  - `[data-appendix-list]` cards;
-  - the `.callout.side` pointer used in modules.
+- **Shared design system** (D-010, D-011) is in `shared/`, with appendix
+  support (D-013, `docs/SITE_SPEC.md` §4b).
 - **Phase 1 site** (`sites/phase-1-dart-foundations/`):
-  - All 10 modules are written (`learn/00-welcome.html` …
-    `learn/09-testing-basics.html`), with status `done (waiting for your
-    review)` in the roadmap.
-  - M00 now has `#whole-chat` (N-004) and two side-topic callouts.
-  - **Appendix:**
-    - `appendix/index.html`;
-    - A1 `appendix/sdk-versions.html` ("Why the package needs Dart 3.14 and
-      Flutter 3.50", N-007);
-    - A2 `appendix/chat-history-at-scale.html` ("How big AI services keep a
-      chat's history", N-005).
+  - All 10 modules are written, status `done (waiting for your review)`.
+  - **Matches package `0.4.0-beta.1` @ `26ad440`** (`SITE.packageCommit`,
+    D-014). Session 05 re-checked every quote and claim and re-measured the
+    numbers with the real model; see the session log for what changed.
+  - **Appendix:** A1 `sdk-versions.html`, A2 `chat-history-at-scale.html`
+    (both updated for 0.4.0), A3 `dart-without-flutter.html` (new, N-006).
+  - Phase time: 480 min of modules (M06 went 40 → 45) + capstone ~3 h ≈ 11 h.
   - `glossary.html` has 51 terms, mirrored in `SITE.glossary`.
   - Still `soon` in `SITE.soon`: playground, cheatsheet, capstone,
     resources, level-quiz.
 - **Hub** `sites/index.html`: Phase 1 is linked; phases 2–7 say "coming
   later".
 - **Scope:** only Phase 1, until its gate passes.
-- **Reference package work** (outside this project):
-  - `package-work/HANDOVER-bitnet-session-fixes.md` is for a new Claude
-    session in `/media/hema/work/Utanium/packages/bitnet_flutter_ai`:
-    - Part A: 4 chat-history fixes, with a test harness and baseline numbers;
-    - Part B: Dart-only split;
-    - Part C: SDK minimum.
-  - The user decided those fixes are applied **in the package itself**.
-  - **This project's agents still treat the package as read-only** (AGENTS.md
-    §3); the package session does the edits.
+- **Reference package:** the user applied the fixes from
+  `package-work/HANDOVER-bitnet-session-fixes.md` (Parts A and C; Part B as a
+  `bitnet_core.dart` entry file, not a separate package). The package stays
+  read-only for this project's agents (AGENTS.md §3).
 - **Preview:** `cd sites && python3 -m http.server 8000`, then
-  http://localhost:8000/ (the hub) and /phase-1-dart-foundations/index.html.
-- **Git:** remote `origin` (private GitHub), branch `main`. All work is in
-  local commits; **nothing has been pushed** (no standing push permission).
+  http://localhost:8000/ and /phase-1-dart-foundations/index.html.
+- **Git:** remote `origin` (private GitHub), branch `main`. Local commits
+  only; **nothing has been pushed** (no standing push permission).
 
 ## Next steps (in order)
 
-1. The user reviews M00–M09 and the appendix (A1, A2). Record every note in
-   `feedback/NOTES.md` first (exact words), then fix. Set a module to
+1. The user reviews M00–M09 and A1–A3 (the 0.4.0 changes are mostly in M00
+   `#whole-chat`, M06 `#flutter-flag` + the widget, A2 and A3). Record every
+   note in `feedback/NOTES.md` first (exact words), then fix. Set a module to
    `reviewed` when it's approved.
-2. When a learner question is a side topic, make it an appendix entry
-   (L-003).
-3. When the package fixes land (new commit, maybe a new version):
-   - update the pages that show the changed behaviour, starting with M00
-     `#whole-chat` (its prompts show the trailing space after
-     `BITNETAssistant:`) and A2's "Measured on this package" box;
-   - update `SITE.packageCommit` and footers;
-   - write the N-006 appendix entry once the Dart-only split exists.
+2. Side-topic questions become appendix entries (L-003).
+3. If the package moves again: follow D-014 (mechanical quote check, claim
+   re-read, re-measure, update `SITE.packageCommit`). The quote-check script
+   is described in the session 05 log; rebuild it in the scratchpad.
 4. Build the site pages: playground (reuse the module widgets), cheat sheet,
-   level quiz, resources, then the capstone ("Fake LLM engine", see the
-   curriculum). Remove each key from `SITE.soon` when its page is built, and
-   add the home page's "Explore" tiles (model: `shared/sample-home.html`).
+   level quiz, resources, then the capstone ("Fake LLM engine"). Remove each
+   key from `SITE.soon` when its page is built, and add the home page's
+   "Explore" tiles (model: `shared/sample-home.html`).
 5. Final QA for Phase 1, then the phase gate: retro, lessons, revised Phase 2
    curriculum, and the user says go.
-
-## How a module or appendix page is built
-
-1. Read the package files first and quote them exactly.
-2. Run every example, walkthrough output and exercise with the local SDK
-   (Dart 3.14.0 / Flutter 3.50.1 at `~/fvm/default/bin`), and paste the real
-   output.
-3. Check facts on official docs and list the sources in the session log.
-4. Add glossary terms to both `glossary.html` and `SITE.glossary`.
-5. Run `tools/check_links.py sites`.
-6. Test in headless Chrome: both themes, 375px, console, contrast,
-   `file://`.
-7. Add a roadmap row, then commit.
 
 ## Open questions for the user
 
 - **Push permission:** none standing. Push only when asked in the session.
-- **Hosting:** local only, or publish later (GitHub Pages)? It doesn't affect
-  the build.
+- **Hosting:** local only, or publish later (GitHub Pages)?
+- **Contrast in shared code (light theme):** string/number tokens on
+  highlighted code lines measure 4.30 / 4.07:1, M03's timeline ✓ 4.39:1
+  (target 4.5). Pre-existing, in `shared/core.css` and the M03 widget. Fixing
+  means slightly darker syntax colours on highlighted lines; ask before
+  changing the approved design (D-011).
 
 ## Open learner notes
 
-- **N-006** (why the package depends on Flutter): deferred on purpose until
-  the package's Dart-only split lands. See `feedback/NOTES.md`.
+- None. N-006 is applied (A3).
 
 ## Known issues / things to verify while writing
 
-- **Testing recipe:** headless Chrome via a small Node CDP script (no install
-  needed; `google-chrome` and Node 24 are present).
+- **Testing recipe:** headless Chrome via a small Node CDP script
+  (`google-chrome` and Node 24 are present).
   - Enable `Emulation.setFocusEmulationEnabled`, or clipboard/focus tests
     fail.
-  - Measure contrast in the browser. The design lint hook can't resolve CSS
-    variables, so scoped ignores in `.impeccable/config.json` record the
-    measurements.
+  - Convert computed colours through a 1×1 canvas before computing
+    contrast: the theme uses `color-mix()`, which a regex parser misreads.
+  - The design lint hook can't resolve CSS variables; scoped ignores in
+    `.impeccable/config.json` record the measurements.
+- **Running the package's real-model tests:** `git archive HEAD` the
+  package into the scratchpad, `flutter pub get`, then
+  `BITNET_MODEL=~/.local/share/com.example.bitnet_flutter_ai_example/bitnet_flutter_ai/ggml-model-i2_s.gguf`
+  and `LD_LIBRARY_PATH=<pkg>/native/build-linux:<pkg>/../bitnet.cpp/build-linux/3rdparty/llama.cpp/src:<pkg>/../bitnet.cpp/build-linux/3rdparty/llama.cpp/ggml/src`,
+  `flutter test test/session_reuse_test.dart -r expanded` (and
+  `session_restore_real_test.dart`). Don't run builds in parallel when
+  timings matter.
 - Never write `*/` inside a CSS comment (see `shared/README`).
-- Running Wasm builds under Node needs `--experimental-wasm-exnref` (useful
-  for Phase 5).
+- Running Wasm builds under Node needs `--experimental-wasm-exnref`.
 - Curriculum items marked "verify" in later phases must be checked when their
-  module is written: llama.cpp CMake options, Android 16 KB page size flags,
-  Emscripten flags, the pub.dev size limit, llama.cpp API names.
+  module is written (llama.cpp CMake options, Android 16 KB page size,
+  Emscripten flags, pub.dev size limit, llama.cpp API names).
+- **Stale anchors in unbuilt curricula** (fix at each phase's gate, D-014):
+  Phase 3 M08 and Phase 6 cite the header's "ABI v2 notes" (now v4, with
+  `bn_prompt_slot` / `bn_slot_*`); Phase 7 cites `version: 0.3.0-beta.1`
+  and the 0.3.0 release commit. Phase 6 M04 (KV cache) and M08 (chat
+  templates) should use the 0.4.0 slots, snapshots and the trailing-space
+  story; Phase 2 M05 (storage) can use `ChatStore`.
 - The package README says web "Requires COI headers", but
-  `web/bitnet_worker.js` says a plain worker needs no COOP/COEP. Resolve this
-  when writing Phase 5 M06.
-- **Found while writing Phase 1** (the package is read-only and was not
-  changed). The pages say these plainly:
+  `web/bitnet_worker.js` says a plain worker needs no COOP/COEP. Resolve in
+  Phase 5 M06.
+- **Found in the package** (read-only; pages say these plainly where
+  relevant):
   - `platform_info_impl.dart` says `dart:io` would fail to compile on web,
     but only `dart:ffi` does;
-  - `mocktail` is a dev dependency that no test imports.
-- **Running the real model from Dart** (useful for Phase 6): `flutter test`
-  with `BITNET_MODEL=~/.local/share/com.example.bitnet_flutter_ai_example/bitnet_flutter_ai/ggml-model-i2_s.gguf`
-  and `LD_LIBRARY_PATH` set to the package's `native/build-linux` plus the
-  bitnet.cpp lib folders. See the package handover §A.3.
-- Reference package snapshot: `0.3.0-beta.1` @ `f18e6d7`.
+  - `mocktail` is a dev dependency that no test imports;
+  - `device_health.dart` still imports `flutter/foundation` only for
+    `@immutable`;
+  - the pubspec still depends on Flutter, so a standalone Dart SDK can't
+    install the package (A3);
+  - iOS xcframeworks aren't rebuilt for ABI v4 (`ios/WORK_LEFT.md`).

@@ -4,7 +4,7 @@
    inside the element: { classes: [names], scenarios: [{ s, answer, why, app }],
    groupLabel?, actTitle? }. Also used by M09 ("will this test pass?") with
    groupLabel/actTitle set. In M07 every answer is taken from the doc comments
-   in lib/src/exceptions/bitnet_exception.dart (package 0.3.0-beta.1); in M09
+   in lib/src/exceptions/bitnet_exception.dart (package 0.4.0-beta.1, unchanged since 0.3.0-beta.1); in M09
    every answer was recorded with dart test. */
 Widgets.register("exception-picker", function (el) {
   var esc = Core.esc;

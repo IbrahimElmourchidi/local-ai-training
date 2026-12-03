@@ -205,8 +205,8 @@ extension BitNetEngineText on BitNetEngine {
 /// back until it is whole), so one event may cover several tokens.</code></pre>
       <p>And <code>BitNetSession.chat()</code> builds its reply stream with a <code>StreamController</code>, listening to the engine's stream inside (shortened with <code>// …</code>):</p>
 <pre data-lang="dart" data-file="lib/src/session/bitnet_session.dart" data-hl="4,6-11,13"><code>  Stream&lt;String&gt; chat(String message, {GenerationOptions? options}) {
-    if (!engine.isLoaded) throw const BitNetNotLoadedException();
-    final o = options ?? this.options;
+    final engine = _requireEngine();
+    final o = (options ?? this.options).copyWith(cacheSlot: _chatSlot);
     final out = StreamController&lt;String&gt;();
     // …
     out.onCancel = () async {
@@ -218,8 +218,10 @@ extension BitNetEngineText on BitNetEngine {
     // …
         sub = engine.generateTokens(prompt, options: o).listen(
           (e) {
+            if (e.prompt != null) _lastPromptStats = e.prompt;
             reply.write(e.text);
-            if (!consumerGone) out.add(e.text);
+            // …
+            if (!consumerGone) out.add(text);
           },
           onError: (Object e, StackTrace st) {
             settle(keepReply: false);
@@ -237,6 +239,7 @@ extension BitNetEngineText on BitNetEngine {
         <li><code>onCancel</code> passes the cancel on: when the app stops listening, the session cancels the engine subscription, and the model stops. That's the walkthrough's lesson in real code.</li>
         <li>Errors are forwarded with <code>addError(e, st)</code>, keeping the stack trace (module 07).</li>
         <li><code>chat()</code> returns <code>out.stream</code> at once; the work runs later.</li>
+        <li>The session keeps the full text in <code>reply</code> but sends the app a lightly cleaned <code>text</code>: the hidden lines drop the space the model writes before its first word (module 00 shows why the model writes it).</li>
       </ol>
     </section>
 
@@ -322,7 +325,7 @@ consumer read 10 tokens</code></pre>
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-02"></footer>
+<footer data-footer data-reviewed="2026-12-03"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

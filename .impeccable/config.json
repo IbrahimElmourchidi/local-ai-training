@@ -218,6 +218,15 @@
         ],
         "createdAt": "2026-12-02T18:00:00.000Z",
         "reason": "Claude measured: every text node in headless Chrome is >=4.5:1 in both themes and at 375px (scanner can't resolve CSS custom properties); session 2026-12-02 #04"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "sites/phase-1-dart-foundations/appendix/dart-without-flutter.html"
+        ],
+        "createdAt": "2026-12-03T07:20:49.864Z",
+        "reason": "Claude measured in headless Chrome: every text node on A3 is >=4.92:1 in both themes (scanner can't resolve CSS custom properties); session 2026-12-03 #05"
       }
     ]
   }

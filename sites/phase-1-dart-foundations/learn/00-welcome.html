@@ -33,16 +33,18 @@
 
     <h2 id="goal">Where you're heading</h2>
     <p>Here is everything an app has to write to chat with a model using the package. It comes from the comment at the top of the package's main file:</p>
-<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="3-4,6"><code>import 'package:bitnet_flutter_ai/bitnet_flutter_ai.dart';
+<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="3-4,6,8"><code>import 'package:bitnet_flutter_ai/bitnet_flutter_ai.dart';
 
 final engine = BitNetEngine(model: BitNetCatalog.defaultModel);
 await engine.load(onProgress: (p) =&gt; print('${(p * 100).toInt()}%'));
-final session = BitNetSession(engine: engine);
+// The app's one chat: restored from disk, saved after every turn.
+final session = await BitNetSession.open(engine: engine);
+session.watchAppLifecycle(); // KV snapshot when the app is backgrounded
 await for (final text in session.chat('Explain ternary quantization')) {
   stdout.write(text);
 }
 await engine.dispose();</code></pre>
-    <p>A handful of short lines. Behind them, the package downloads a model file of about a gigabyte, checks it, starts a background worker, loads C++ code, and runs the model on the CPU. The answer comes back one small piece of text at a time. Each piece is a <a class="term" href="../glossary.html#term-token">token</a>, and the pieces arrive as a <a class="term" href="../glossary.html#term-stream">stream</a>.</p>
+    <p>A handful of short lines. Behind them, the package downloads a model file of about a gigabyte, checks it, starts a background worker, loads C++ code, and runs the model on the CPU. The answer comes back one small piece of text at a time. Each piece is a <a class="term" href="../glossary.html#term-token">token</a>, and the pieces arrive as a <a class="term" href="../glossary.html#term-stream">stream</a>. <code>BitNetSession.open</code> also reads the conversation saved last time, so the chat carries on after the app is closed and opened again.</p>
     <p>You don't need to understand these lines yet. By the end of Phase 1 you'll be able to read every one of them, and write a package with the same shape.</p>
 
     <h2 id="setup">Set up your tools</h2>
@@ -109,18 +111,19 @@ void main(List&lt;String&gt; arguments) {
     <p><strong>First message</strong></p>
     <pre class="prompt-text"><code>Human: You are a friendly finance assistant.
 
-How can I save more?&lt;|eot_id|&gt;BITNETAssistant: </code></pre>
+How can I save more?&lt;|eot_id|&gt;BITNETAssistant:</code></pre>
     <p><strong>Second message</strong>: the whole first exchange comes again, then the new part (highlighted).</p>
     <pre class="prompt-text"><code>Human: You are a friendly finance assistant.
 
-How can I save more?&lt;|eot_id|&gt;BITNETAssistant: <mark>Track your spending for a month.&lt;|eot_id|&gt;Human: What should I track first?&lt;|eot_id|&gt;BITNETAssistant: </mark></code></pre>
-    <p>Each prompt ends with <code>BITNETAssistant: </code> left open: the model's reply is the text it writes next. <code>&lt;|eot_id|&gt;</code> is the marker this model uses for "end of turn".</p>
-    <p>Two things keep this from getting slower and slower:</p>
+How can I save more?&lt;|eot_id|&gt;BITNETAssistant:<mark> Track your spending for a month.&lt;|eot_id|&gt;Human: What should I track first?&lt;|eot_id|&gt;BITNETAssistant:</mark></code></pre>
+    <p>Each prompt ends with <code>BITNETAssistant:</code> left open: the model's reply is the text it writes next. The model writes the space before its first word itself, so its reply really is <code>" Track your spending…"</code>, and the session keeps that exact text for the next prompt. <code>&lt;|eot_id|&gt;</code> is the marker this model uses for "end of turn".</p>
+    <p>Three things keep this from getting slower and slower:</p>
     <ul>
-      <li><strong>The start isn&#39;t processed again.</strong> The second prompt begins with the whole first prompt, letter for letter. The C bridge keeps the work it did for the last prompt, reuses it for the part that matches, and only processes the rest (<code>bn_prompt</code> in <code>native/bn_core.inc</code> keeps "the longest common prefix"). How that memory works, the <em>KV cache</em>, is Phase 6.</li>
-      <li><strong>Old messages are dropped.</strong> The session keeps at most 12 entries (<code>maxHistoryTurns</code>; a question and its reply are two). If the prompt would leave no room for the reply in the model's window, it drops the oldest messages first. The model then no longer knows what was in them.</li>
+      <li><strong>The start isn&#39;t processed again.</strong> The second prompt begins with the first prompt plus the model&#39;s reply, letter for letter. The C bridge keeps the work it did for earlier prompts, reuses it for the part that matches, and only processes the rest (<code>native/bn_core.inc</code>: "Longest common prefix with what is already in the KV cache"). We measured it with the real model: from the 2nd to the 6th message, each prompt needed only 14 to 16 new tokens processed, while the prompts grew to 319 tokens. Each session keeps its own copy of that work (its own <em>cache slot</em>), so two chats on one engine don&#39;t throw each other&#39;s away. How this memory, the <em>KV cache</em>, works is Phase 6.</li>
+      <li><strong>Old messages are dropped in one block.</strong> The model sees a window of recent messages, <code>session.history</code>. It keeps at most 40 entries (<code>maxHistoryTurns</code>; a question and its reply are two), and fewer if the prompt would leave no room for the reply. Past that, the oldest messages are dropped in one go, down to half (<code>trimHistoryTo</code>). The start of the prompt then changes, so that one message is processed in full again. Dropping a whole block at once means this happens once per block, not on every message.</li>
+      <li><strong>Facts from dropped messages are kept.</strong> Before forgetting a block, the session asks the model to list the facts the user stated in it (a name, an income, a goal) and puts that list near the start of every later prompt (<code>session.facts</code>; on by default, <code>summarizeDroppedTurns</code>). In our test the user said "My name is Sara and I earn 4,200 dollars a month after tax" early on. After that message was dropped, the list read <code>Name: Sara</code>, <code>Monthly income: 4,200 dollars</code>, and the model still answered "Your name is Sara." Without the list it replied that it didn&#39;t have that information.</li>
     </ul>
-    <p>You can see the history yourself: <code>session.history</code> lists it, and <code>session.clearHistory()</code> starts a new conversation.</p>
+    <p>You can look at all of this yourself. <code>session.transcript</code> is the whole conversation, for your screen; by default the session never shortens it. <code>session.history</code> is the window the model sees, <code>session.facts</code> the list. <code>session.clear()</code> starts a new conversation (the older <code>clearHistory()</code> is deprecated).</p>
     <aside class="callout side">
       <span class="callout-title">Side topic (optional)</span>
       <p><a href="../appendix/chat-history-at-scale.html">A2 · How big AI services keep a chat's history</a>: DeepSeek and GLM resend the whole chat too. What the "vectors" are, and what big servers add on top.</p>
@@ -188,7 +191,7 @@ How can I save more?&lt;|eot_id|&gt;BITNETAssistant: <mark>Track your spending f
     <section class="card" data-kind="package" aria-labelledby="package">
       <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
       <p>The package's main file is short. Apart from its doc comment, it only lists which files the outside world may use:</p>
-<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="7-8"><code>library;
+<pre data-lang="dart" data-file="lib/bitnet_flutter_ai.dart" data-hl="6-7,18-19"><code>library;
 
 export 'src/cache/model_cache.dart';
 export 'src/device/device_inspector.dart';
@@ -205,26 +208,32 @@ export 'src/rag/bm25.dart';
 export 'src/rag/knowledge_source.dart';
 export 'src/rag/text_chunker.dart';
 export 'src/session/bitnet_session.dart';
-export 'src/session/json_shape.dart';</code></pre>
+export 'src/session/chat_store.dart';
+export 'src/session/chat_store_file.dart'
+    if (dart.library.js_interop) 'src/session/chat_store_web.dart';
+export 'src/session/json_shape.dart';
+export 'src/session/session_lifecycle.dart';</code></pre>
       <h3 id="package-notice">What to notice</h3>
       <ol class="notice">
         <li>Everything lives in <code>lib/src/</code>. This file decides what's public; apps import only this file.</li>
         <li><code>hide</code> keeps three helpers private even though their file is exported. You'll meet <code>Utf8StreamDecoder</code> in module 05. Module 08 covers designing a package API this way.</li>
         <li><code>engine_native.dart</code>, <code>engine_web.dart</code> and the <code>ffi/</code> files are not exported at all. Apps never see the isolate or the C calls.</li>
+        <li><code>export … if (dart.library.js_interop) …</code> exports a different file on the web: chats are saved to files on a phone and to the browser&#39;s storage on the web. Module 06 explains this <code>if</code>.</li>
+        <li>Next to this file there is a second, smaller one, <code>lib/bitnet_core.dart</code>, for Dart programs without Flutter (a terminal chat, for example). <a href="../appendix/dart-without-flutter.html">Appendix A3</a> tells that story.</li>
       </ol>
-      <p>And here is the example app's chat screen using the session. <code>chat()</code> returns a stream of text pieces:</p>
-<pre data-lang="dart" data-file="example/lib/main.dart" data-hl="1-4"><code>_sub = session.chat(msg).listen(
+      <p>And here is the example app's chat screen using the session. <code>start(session, msg)</code> is <code>session.chat(msg)</code> (the screen passes it in, so its Retry button can reuse the same code). <code>chat()</code> returns a stream of text pieces:</p>
+<pre data-lang="dart" data-file="example/lib/main.dart" data-hl="1-4"><code>_sub = start(session, msg).listen(
   (piece) {
     _streaming.value += piece;
     WidgetsBinding.instance.addPostFrameCallback((_) =&gt; _followStream());
   },
-  onDone: () =&gt; finish(_streaming.value),
-  onError: (Object e) =&gt; finish('Error: $e'),
+  onDone: finish,
+  onError: finish,
 );</code></pre>
       <h3 id="package-notice-2">What to notice</h3>
       <ol class="notice">
         <li>Each <code>piece</code> is added to the text on screen as soon as it arrives. That's the "answer grows on screen" of the walkthrough's step 12.</li>
-        <li><code>onDone</code> and <code>onError</code> handle the end of the stream. Module 02 explains both.</li>
+        <li><code>onDone</code> and <code>onError</code> handle the end of the stream, here with the same function, <code>finish</code>, which takes an optional error. Module 02 explains both.</li>
       </ol>
     </section>
 
@@ -258,9 +267,9 @@ dart run       # prints: hello
 dart analyze   # prints: No issues found!</code></pre>
         <p>Part 2, from the package's root folder:</p>
 <pre data-lang="bash"><code>grep -rn "class BitNetEngine" lib
-# lib/src/engine/bitnet_engine.dart:221:abstract interface class BitNetEngine {</code></pre>
+# lib/src/engine/bitnet_engine.dart:228:abstract interface class BitNetEngine {</code></pre>
         <p>The words <code>abstract interface class</code> mean "a type that only describes methods". Module 04 explains these class modifiers.</p>
-        <p class="muted">Tested with Dart 3.14.0 on Linux, package at commit f18e6d7.</p>
+        <p class="muted">Tested with Dart 3.14.0 on Linux, package at commit 26ad440.</p>
       </details>
     </section>
 
@@ -271,7 +280,7 @@ dart analyze   # prints: No issues found!</code></pre>
         <script type="application/json">
 {"questions":[
  {"q": "On Android, which layer keeps the app's UI drawing smoothly while the model produces tokens?", "options": [{"t": "<code>BitNetSession</code>", "why": "The session formats prompts and keeps history. It runs on the UI isolate, so it can't take heavy work away from it."}, {"t": "The inference isolate", "ok": true, "why": "The native engine runs the model on a separate isolate with its own memory, so the UI isolate is free to draw frames."}, {"t": "The C bridge", "why": "The bridge is called from the worker isolate. By itself it runs on whichever thread calls it, so it doesn't protect the UI."}, {"t": "llama.cpp", "why": "llama.cpp does the heavy work. Called from the UI isolate, it would freeze the app."}]},
- {"q": "What does this import in <code>bitnet_engine.dart</code> do?", "code": "import 'engine_native.dart'\n    if (dart.library.js_interop) 'engine_web.dart';", "options": [{"t": "Uses <code>engine_web.dart</code> when compiling for the web, otherwise <code>engine_native.dart</code>", "ok": true, "why": "<code>dart:js_interop</code> exists only on web targets, so the condition is true only there. Module 06 covers conditional imports."}, {"t": "Loads both files and picks one at runtime", "why": "Only one file is compiled into the app. The choice is made at compile time."}, {"t": "Imports <code>dart:js_interop</code> into the native engine", "why": "The condition only checks whether that library exists. It doesn't import it."}]},
+ {"q": "What does this import in <code>model_cache.dart</code> do?", "code": "import 'cache_location_io.dart'\n    if (dart.library.js_interop) 'cache_location_web.dart';", "options": [{"t": "Uses <code>cache_location_web.dart</code> when compiling for the web, otherwise <code>cache_location_io.dart</code>", "ok": true, "why": "<code>dart:js_interop</code> exists only on web targets, so the condition is true only there. Module 06 covers conditional imports."}, {"t": "Loads both files and picks one at runtime", "why": "Only one file is compiled into the app. The choice is made at compile time."}, {"t": "Imports <code>dart:js_interop</code> into the native file", "why": "The condition only checks whether that library exists. It doesn't import it."}]},
  {"q": "Why does the package call its own small C bridge instead of calling llama.cpp's C API directly from Dart?", "options": [{"t": "Dart can't call C functions", "why": "It can: that's what <code>dart:ffi</code> is for. The bridge itself is called through <code>dart:ffi</code>."}, {"t": "To expose only the few functions the package needs, behind a small interface it controls", "ok": true, "why": "The header calls it a \"thin C ABI over the llama.cpp C API, exposing only what bitnet_flutter_ai needs\". Less surface means less to get wrong on the Dart side."}, {"t": "Because C code runs faster when it goes through a bridge", "why": "An extra function call doesn't make anything faster. The reason is a smaller, simpler interface."}]},
  {"q": "In a browser, what runs the model?", "options": [{"t": "An isolate calling C through <code>dart:ffi</code>", "why": "<code>dart:ffi</code> isn't available on the web; a web build that imports it fails to compile."}, {"t": "A server, because browsers can't run models", "why": "The package runs the model inside the browser. No server is involved."}, {"t": "A Web Worker running the C code compiled to WebAssembly", "ok": true, "why": "The web engine talks to it through <code>dart:js_interop</code>. Phase 5 covers this path."}]},
  {"q": "You're inside the folder <code>hello_dart</code> made by <code>dart create</code>. Which file does <code>dart run</code> start?", "options": [{"t": "<code>lib/hello_dart.dart</code>", "why": "<code>lib/</code> holds library code to import. It has no <code>main()</code> to start."}, {"t": "<code>bin/hello_dart.dart</code>", "ok": true, "why": "With no file name, <code>dart run</code> runs the package's main program: <code>bin/&lt;package name&gt;.dart</code>."}, {"t": "<code>test/hello_dart_test.dart</code>", "why": "Tests run with <code>dart test</code>, not <code>dart run</code>."}]},
@@ -299,7 +308,7 @@ dart analyze   # prints: No issues found!</code></pre>
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-02"></footer>
+<footer data-footer data-reviewed="2026-12-03"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

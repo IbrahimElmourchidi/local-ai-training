@@ -42,17 +42,21 @@
       <li><strong>DeepSeek</strong> turns this on for every user ("context caching on disk"). Each response reports how many prompt tokens came from the cache (<code>prompt_cache_hit_tokens</code>) and how many were computed (<code>prompt_cache_miss_tokens</code>). Cached tokens cost less. A hit needs a matching start: the cache only helps for the part of the prompt that begins the same way.</li>
       <li><strong>GLM (Z.ai)</strong> does the same automatically ("implicit caching") and reports the reused tokens as <code>cached_tokens</code>.</li>
     </ul>
-    <p>This is exactly what <code>bn_prompt</code> in the package's <code>native/bn_core.inc</code> does: keep the longest common start, compute the rest.</p>
+    <p>This is exactly what the package&#39;s C bridge does (<code>native/bn_core.inc</code>): keep the longest common start, compute the rest.</p>
 
     <h2 id="extras">What big servers add on top</h2>
     <h3 id="many-caches">Many caches at once</h3>
-    <p>A server answers many users at the same time, so it keeps KV caches for many prompts and finds the one that matches. vLLM calls this <em>automatic prefix caching</em>: a new request that starts like an earlier one reuses its cached part. SGLang's <em>RadixAttention</em> "retains the KV cache for both prompts and generation results in a radix tree", a structure that shares common beginnings. The package keeps one cache per engine: two chats on one engine take turns throwing each other's cache away.</p>
+    <p>A server answers many users at the same time, so it keeps KV caches for many prompts and finds the one that matches. vLLM calls this <em>automatic prefix caching</em>: a new request that starts like an earlier one reuses its cached part. SGLang's <em>RadixAttention</em> "retains the KV cache for both prompts and generation results in a radix tree", a structure that shares common beginnings. Since 0.4.0 the package does a small version of this. One engine keeps up to 8 caches, called <em>slots</em>: each session gets one for its chat and one for its helpers (<code>summarize</code>, <code>extract</code> …). When the slots or the memory run out, the slot used longest ago is emptied first. Before that, there was one cache per engine, and two chats on one engine took turns throwing each other&#39;s cache away.</p>
+
+    <h3 id="disk">Caches on disk</h3>
+    <p>DeepSeek keeps its caches on disk, so they outlive a single request. The package can do the same for one chat: <code>session.persist()</code> writes the chat&#39;s KV cache to a file (a <em>snapshot</em>), and after a restart <code>BitNetSession.open()</code> loads it, so the first reply doesn&#39;t have to read the whole conversation again. The file is big, about 77 KB per token, so it is written only when asked, typically when the app goes to the background (<code>watchAppLifecycle()</code>). It also only fits the exact model file that wrote it, and the session checks that before loading.</p>
 
     <h3 id="smaller-cache">Smaller vectors</h3>
     <p>The KV cache is big. In the package, the default model's cache for a 4,096-token window is 300 MiB. DeepSeek designed its models to need less: in the DeepSeek-V2 paper, Multi-head Latent Attention (MLA) works by "compressing the Key-Value (KV) cache into a latent vector". A smaller cache means longer chats fit in the same memory.</p>
 
     <h3 id="summaries">Summaries when the chat gets too long</h3>
-    <p>Every model has a window: a maximum number of tokens it can read. When a conversation outgrows it, some apps replace the oldest messages with a short summary written by the model, so the gist survives. Coding assistants do this too: Claude Code's <code>/compact</code> command replaces the conversation so far with a summary. The package simply drops the oldest messages (at most 12 entries are kept), so the model forgets them completely.</p>
+    <p>Every model has a window: a maximum number of tokens it can read. When a conversation outgrows it, some apps replace the oldest messages with a short summary written by the model, so the gist survives. Coding assistants do this too: Claude Code's <code>/compact</code> command replaces the conversation so far with a summary.</p>
+    <p>The package does a narrower version. When the window is full (40 entries by default, or a prompt that leaves no room for the reply), it drops the oldest messages in one block, and first asks the model to list the facts the <em>user</em> stated in them: a name, an income, a goal. That list goes into every later prompt (<code>session.facts</code>). The assistant&#39;s own replies are not summarised, so the details of an old answer are forgotten, but what the user said about themselves isn&#39;t.</p>
 
     <h3 id="memory">"Memory" across chats</h3>
     <p>Some chat apps remember facts from earlier conversations. Here vectors play a different role. A common method is retrieval: store notes as <a class="term" href="../glossary.html#term-embedding">embeddings</a> (vectors of numbers that capture what a text means), find the notes closest to the new message, and paste them into the prompt <em>as text</em>. The model still only ever reads text.</p>
@@ -60,17 +64,28 @@
 
     <h2 id="compare">Side by side</h2>
     <table>
-      <thead><tr><th></th><th>Big chat services</th><th><code>bitnet_flutter_ai</code> 0.3.0-beta.1</th></tr></thead>
+      <thead><tr><th></th><th>Big chat services</th><th><code>bitnet_flutter_ai</code> 0.4.0-beta.1</th></tr></thead>
       <tbody>
         <tr><td>Sends the whole chat each time</td><td>Yes</td><td>Yes</td></tr>
-        <tr><td>Reuses the matching start (KV cache)</td><td>Yes, for many prompts and users at once</td><td>Yes, one cache per engine</td></tr>
-        <tr><td>Chat longer than the window</td><td>Drop or summarise old messages</td><td>Drop the oldest (max 12 entries)</td></tr>
-        <tr><td>Memory across chats</td><td>Some apps, with retrieval</td><td>No (<code>BitNetRag</code> works on your documents, not past chats)</td></tr>
+        <tr><td>Reuses the matching start (KV cache)</td><td>Yes, for many prompts and users at once</td><td>Yes, one cache slot per session, up to 8 per engine</td></tr>
+        <tr><td>Keeps caches after the request</td><td>Some, on disk (DeepSeek)</td><td>On request: a snapshot file, loaded after a restart</td></tr>
+        <tr><td>Chat longer than the window</td><td>Drop or summarise old messages</td><td>Drop the oldest in a block (default 40 entries), keep the user&#39;s facts</td></tr>
+        <tr><td>Memory across chats</td><td>Some apps, with retrieval</td><td>No. One chat survives restarts; <code>BitNetRag</code> works on your documents, not past chats</td></tr>
       </tbody>
     </table>
     <aside class="callout note">
       <span class="callout-title">Measured on this package</span>
-      <p>We ran a 10-message chat against the real model with this package version. Until the 12-entry limit, each new prompt reused everything up to the previous reply (the reply itself was computed again, because of a small tokenizing detail). From the 7th message on, the oldest messages were dropped, the start of the prompt changed, and only the first 15 tokens (the opening, with the system prompt) were reused: about 300 tokens were computed again for every message. A phone feels that. Dropping messages in bigger blocks, and keeping a summary of them, are the usual fixes.</p>
+      <p>We ran the same 10-message chat against the real model (BitNet 2B-4T on a Linux PC), first with 0.3.0-beta.1 and again with 0.4.0-beta.1, both with a 12-entry limit so the runs compare. Then a second chat used the same engine, and the first chat sent one more message. Tokens the model had to process for each message:</p>
+      <table>
+        <thead><tr><th>Message</th><th>0.3.0</th><th>0.4.0</th></tr></thead>
+        <tbody>
+          <tr><td>2nd to 6th (window growing)</td><td>52–68</td><td>14–16</td></tr>
+          <tr><td>7th to 10th (window full)</td><td>about 300, every message</td><td>14–15; 173–182 once per dropped block</td></tr>
+          <tr><td>First chat again, after the second chat</td><td>305</td><td>14</td></tr>
+        </tbody>
+      </table>
+      <p>In 0.3.0 the previous reply was always processed again (a space at the end of the prompt split differently into tokens), dropping one old message at a time changed the start of the prompt on every message, and the second chat threw the first one&#39;s cache away. 0.4.0 fixed all three.</p>
+      <p>The snapshot, measured the same way: an 8-message chat (502 tokens) was saved (38.6 MB, written in 54 ms), the engine was closed and a new one loaded. With the snapshot, the next message reused all 502 tokens, processed 17, and the reply started after 0.74 s. Without it, 563 tokens were processed and the reply started after 9.5 s. The reply was the same.</p>
     </aside>
     <p>How the KV cache works inside, and why the matching start matters so much, is Phase 6.</p>
 
@@ -81,7 +96,7 @@
       <li>vLLM docs: <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html">Automatic prefix caching</a>.</li>
       <li>LMSYS blog: <a href="https://lmsys.org/blog/2024-01-17-sglang/">SGLang and RadixAttention</a> (2024-01-17).</li>
       <li>DeepSeek-AI: <a href="https://arxiv.org/abs/2405.04434">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a> (MLA).</li>
-      <li>Package code at <code>f18e6d7</code>: <code>native/bn_core.inc</code> (<code>bn_prompt</code>), <code>lib/src/session/bitnet_session.dart</code>, <code>lib/src/rag/</code>. The measurement used <code>flutter test</code> with the package's Linux library and the BitNet 2B-4T model.</li>
+      <li>Package code at <code>26ad440</code> (0.4.0-beta.1): <code>native/bn_core.inc</code>, <code>native/bitnet_bridge.h</code> (<code>bn_prompt_slot</code>, <code>bn_slot_save</code>), <code>lib/src/session/bitnet_session.dart</code>, <code>lib/src/rag/</code>, and the 0.4.0 section of <code>CHANGELOG.md</code>. The measurements used the package&#39;s own real-model tests (<code>test/session_reuse_test.dart</code>, <code>test/session_restore_real_test.dart</code>) with <code>flutter test</code>, its Linux library and the BitNet 2B-4T model. The 0.3.0 numbers come from our run at <code>f18e6d7</code> and the package&#39;s CHANGELOG; times vary with the machine and what else is running.</li>
     </ul>
     <p><a href="../learn/00-welcome.html#whole-chat">← Back to M00 · Does the session send the whole chat every time?</a></p>
   </main>
@@ -89,7 +104,7 @@
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-02"></footer>
+<footer data-footer data-reviewed="2026-12-03"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

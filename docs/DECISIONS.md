@@ -160,3 +160,21 @@ sidebar, the breadcrumb and search.
 **Consequences:** Modules stay focused; side questions get full, sourced
 answers. Appendix time is not part of the phase's learner time.
 
+
+## D-014 — 2026-12-03 — A site follows the package as it changes
+
+**Context:** The user fixed the chat-history problems measured in session 04
+and released `0.4.0-beta.1` (`156dfd5`, `26ad440`): new prompt cue, cache
+slots, block trimming, facts memory, persistence, `bitnet_core.dart`. Phase 1
+quoted and described `0.3.0-beta.1` @ `f18e6d7`.
+**Decision:** A site's pages match one package commit, recorded in
+`SITE.packageCommit` (shown in every footer). When the package moves, every
+quote is re-checked mechanically (quoted lines that existed at the old commit
+but not at the new one), every behavioural claim is re-read against the new
+code, and numbers on the pages are re-measured with the real model. Old
+behaviour stays only where a page compares versions on purpose (A1's history
+table, A2's before/after box). Curricula of phases not yet built are not
+edited; their stale anchors are listed in the handover for their phase gate.
+Supersedes the single fixed snapshot in AGENTS.md §3 for built sites.
+**Consequences:** Phase 1 now matches `0.4.0-beta.1` @ `26ad440`. A package
+update is a normal task, not a rewrite.

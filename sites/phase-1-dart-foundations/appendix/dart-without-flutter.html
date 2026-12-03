@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A3 · Using the package without Flutter · Phase 1</title>
+<meta name="description" content="Why bitnet_flutter_ai depends on Flutter, what its Flutter-free entry file bitnet_core.dart allows since 0.4.0, and what full Dart-only support would still take.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="appendix" data-appendix="dart-without-flutter">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">A3 · Using the package without Flutter</h1>
+    <p class="lead">A side topic: you don't need it to continue the course. It answers two questions: why does <code>bitnet_flutter_ai</code> depend on Flutter at all, and can a plain Dart program (one you start with <code>dart run</code>, with no screen) use it?</p>
+    <p>Short answer: since version 0.4.0, yes, partly. A plain Dart program can use the engine and the chat sessions through a second entry file, <code>lib/bitnet_core.dart</code>, and nothing it compiles touches Flutter. But the package as a whole still lists Flutter as a dependency, so it can only be installed on a machine that has the Flutter SDK. With only the Dart SDK, <code>dart pub get</code> refuses it. The rest of this page shows why, and what we tested.</p>
+
+    <h2 id="why-flutter">Where the package needs Flutter</h2>
+    <p>A Flutter package can use two kinds of code: Dart libraries that work anywhere, and Flutter libraries that only exist inside a Flutter app (because they build on <code>dart:ui</code>, the library Flutter draws with). These are the places where <code>bitnet_flutter_ai</code> uses Flutter, at 0.4.0-beta.1:</p>
+    <table>
+      <thead><tr><th>What</th><th>Used for</th><th>Really needs Flutter?</th></tr></thead>
+      <tbody>
+        <tr><td><code>package:flutter/foundation.dart</code></td><td>The <code>@immutable</code> and <code>@visibleForTesting</code> annotations</td><td>No. Flutter only re-exports them from <code>package:meta</code>. In 0.3.0 five files imported Foundation for this; 0.4.0 imports <code>meta</code> directly in four of them (<code>device_health.dart</code> still uses Foundation).</td></tr>
+        <tr><td><code>path_provider</code></td><td>Finding the app's own folders, to store the downloaded model and the saved chat</td><td>Yes: it's a Flutter plugin that asks the phone where an app may write.</td></tr>
+        <tr><td><code>package:flutter/services.dart</code> (<code>rootBundle</code>)</td><td>Reading documents shipped inside the app, for <code>BitNetRag</code></td><td>Yes: app assets only exist in a Flutter app.</td></tr>
+        <tr><td><code>jni_flutter</code></td><td>Asking Android for RAM, temperature and power state</td><td>Yes: it needs the running Android app.</td></tr>
+        <tr><td><code>package:flutter/widgets.dart</code></td><td><code>watchAppLifecycle()</code>: saving the chat's cache when the app goes to the background (new in 0.4.0)</td><td>Yes: "the app went to the background" is a Flutter event.</td></tr>
+        <tr><td>The <code>flutter: plugin:</code> section of <code>pubspec.yaml</code></td><td>Shipping the compiled C library inside every app: in <code>jniLibs</code> on Android, as <code>.xcframework</code> bundles on iOS, through CMake on Linux</td><td>Yes: this is how Flutter puts native code into an app (Phase 2 and 4).</td></tr>
+      </tbody>
+    </table>
+    <p>The engine itself (the isolate, <code>dart:ffi</code>, the C bridge) and the session (prompts, history, saving to a file) need none of these. So the question is how to keep the Flutter parts out of the way.</p>
+
+    <h2 id="core">What 0.4.0 changed</h2>
+    <p>Three changes, all using things from Phase 1:</p>
+    <ol>
+      <li><strong>A second entry file</strong> (module 08). <code>lib/bitnet_core.dart</code> exports only the parts without Flutter: the engine, the sessions (chat, extraction, saving), the model catalog, the errors and the logger. Its doc comment shows the use:
+<pre data-lang="dart" data-file="lib/bitnet_core.dart"><code>/// import 'package:bitnet_flutter_ai/bitnet_core.dart';
+///
+/// // The GGUF must already be on disk: BITNET_MODEL_DIR or
+/// // ~/.local/share/bitnet_flutter_ai (see BitNetEngine).
+/// final engine = BitNetEngine(model: BitNetCatalog.defaultModel);
+/// await engine.load();
+/// final session = await BitNetSession.open(engine: engine);
+/// await for (final t in session.chat('Hello')) stdout.write(t);
+/// await session.persist(); // chat + KV snapshot
+/// await engine.dispose();</code></pre></li>
+      <li><strong>Conditional imports on <code>dart.library.ui</code></strong> (<a href="../learn/06-conditional-imports.html#flutter-flag">module 06</a>). Where the engine and the chat store need a Flutter helper, a three-way import picks the web file, the Flutter file, or a plain Dart file. The plain Dart engine looks for the model file in the folder named by <code>BITNET_MODEL_DIR</code> or in <code>~/.local/share/bitnet_flutter_ai</code>, instead of downloading it into an app. The plain Dart chat store saves to <code>BITNET_CHAT_DIR</code> or <code>~/.local/share/bitnet_flutter_ai/chat</code>.</li>
+      <li><strong><code>package:meta</code> instead of Foundation</strong> for the annotations, in the files the engine and session use.</li>
+    </ol>
+    <p>We followed every import and export from <code>bitnet_core.dart</code>, choosing the files a plain Dart program gets: 17 files, using only <code>dart:</code> libraries, <code>package:ffi</code> and <code>package:meta</code>. No Flutter.</p>
+    <p>The package uses this itself: <code>bin/bitnet_chat.dart</code> is a chat in the terminal, started by <code>tool/chat_cli.sh</code> (which sets <code>LD_LIBRARY_PATH</code>, so the program can find the C library) and <code>dart run</code>.</p>
+
+    <h2 id="tested">What works where: we tested it</h2>
+    <p>We made a new console app with <code>dart create -t console</code>, made it depend on the package by path, and imported <code>bitnet_core.dart</code>:</p>
+<pre data-lang="dart" data-file="bin/dartapp.dart"><code>import 'package:bitnet_flutter_ai/bitnet_core.dart';
+
+void main() {
+  print(BitNetCatalog.defaultModel.ggufFileName);
+}</code></pre>
+    <table>
+      <thead><tr><th>Machine has</th><th><code>dart pub get</code></th><th><code>dart run</code></th></tr></thead>
+      <tbody>
+        <tr><td>The Flutter SDK (we used the <code>dart</code> that comes with it, 3.14.0)</td><td>Resolves</td><td>Prints <code>ggml-model-i2_s.gguf</code></td></tr>
+        <tr><td>Only a separate Dart SDK, 3.14.0</td><td><strong>Fails</strong></td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p>The failure, from the Dart-only SDK:</p>
+<pre data-lang="text"><code>Because dartapp depends on bitnet_flutter_ai from path which requires the Flutter SDK, version solving failed.
+
+Flutter users should use `flutter pub` instead of `dart pub`.</code></pre>
+    <p>Pub decides what can be installed from <code>pubspec.yaml</code>, not from the code a program ends up compiling. The package's <code>pubspec.yaml</code> lists <code>flutter: sdk: flutter</code> and Flutter plugins such as <code>path_provider</code>, so pub needs the Flutter SDK to install it, even for a program that never uses those parts.</p>
+    <aside class="callout warn">
+      <span class="callout-title">The C library is your job</span>
+      <p>Even where it installs, a plain Dart program doesn't get the compiled C library the way an app does: there is no Flutter plugin to bundle it. The program finds it only if it's on the system's search path (on Linux, <code>LD_LIBRARY_PATH</code>), which is what <code>tool/chat_cli.sh</code> sets up.</p>
+    </aside>
+
+    <h2 id="full-split">What full Dart-only support would take</h2>
+    <p>The usual way is two packages instead of one:</p>
+    <ul>
+      <li><strong>A pure Dart package</strong> with the engine and the sessions. Its <code>pubspec.yaml</code> has no Flutter at all, so <code>dart pub get</code> accepts it anywhere.</li>
+      <li><strong>The Flutter plugin</strong>, which depends on the first package and adds what needs Flutter: the model download, the device checks, RAG over app assets, the lifecycle helper, and the native libraries for each platform.</li>
+    </ul>
+    <p><code>bitnet_core.dart</code> is already the first package's code, cut out inside the second. What's left is moving it into its own folder and <code>pubspec.yaml</code>, and finding another way to deliver the C library to Dart programs. Dart has a mechanism for that, <a href="https://dart.dev/tools/hooks">build hooks</a>, which let a pure Dart package build or bundle native code; how native code is built is Phase 4. The package doesn't do this yet.</p>
+
+    <h2 id="your-package">For your own package</h2>
+    <ol>
+      <li>Import annotations from <code>package:meta</code>, not <code>package:flutter/foundation.dart</code>. It costs nothing and removes a Flutter tie.</li>
+      <li>Keep the code that needs Flutter in a few small files, behind a function with the same name in each (<code>createEngine</code> here), chosen by a conditional import.</li>
+      <li>If plain Dart users matter, give them an entry file that never reaches those files. If they must be able to install it without Flutter, split the package in two.</li>
+    </ol>
+
+    <h2 id="sources">Sources</h2>
+    <ul>
+      <li>Package at 0.4.0-beta.1 (<code>26ad440</code>): <code>pubspec.yaml</code>, <code>lib/bitnet_core.dart</code>, <code>lib/src/engine/bitnet_engine.dart</code>, <code>engine_factory_dart.dart</code>, <code>engine_factory_flutter.dart</code>, <code>lib/src/session/chat_store*.dart</code>, <code>session_lifecycle.dart</code>, <code>bin/bitnet_chat.dart</code>, <code>tool/chat_cli.sh</code>, <code>README.md</code>. The 0.3.0 Foundation imports are from <code>f18e6d7</code>.</li>
+      <li>Flutter SDK 3.50.1, <code>packages/flutter/lib/foundation.dart</code>: <code>export 'package:meta/meta.dart' show … immutable, … visibleForTesting;</code></li>
+      <li>Dart docs, <a href="https://dart.dev/tools/pub/create-packages">Creating packages</a> (conditional imports and exports).</li>
+      <li>Dart docs, <a href="https://dart.dev/tools/hooks">Hooks</a>.</li>
+      <li>The two installs were run with Dart 3.14.0, from the Flutter SDK and from a separate Dart SDK, on Linux.</li>
+    </ul>
+    <p><a href="../learn/00-welcome.html#package">← Back to M00 · In the real package</a></p>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-03"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+</body>
+</html>

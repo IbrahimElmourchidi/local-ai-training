@@ -87,7 +87,7 @@ print(base.copyWith(stopAt: null));  // FakeOptions(maxTokens: 64, stopAt: END) 
         <tr><td>Fix</td><td><code>1.4.3</code></td><td>Behaviour fixed, API unchanged</td></tr>
       </tbody>
     </table>
-    <p>An app usually depends on <code>^1.4.2</code>, which means "the range of all versions from 1.4.2 to 2.0.0, not including 2.0.0" (pub docs). That's why a breaking change <em>must</em> bump the major number: it keeps apps from picking it up by accident. Before 1.0.0, the Dart community shifts everything down one place: 0.1.2 → 0.2.0 is breaking. The package is at <code>0.3.0-beta.1</code>, and its CHANGELOG warns: "Pre-1.0.0 versions … may introduce breaking changes between beta releases."</p>
+    <p>An app usually depends on <code>^1.4.2</code>, which means "the range of all versions from 1.4.2 to 2.0.0, not including 2.0.0" (pub docs). That's why a breaking change <em>must</em> bump the major number: it keeps apps from picking it up by accident. Before 1.0.0, the Dart community shifts everything down one place: 0.1.2 → 0.2.0 is breaking. The package is at <code>0.4.0-beta.1</code>, a real example: going from 0.3 to 0.4 it made <code>session.engine</code> nullable, deprecated <code>clearHistory()</code> and added four members to the <code>BitNetEngine</code> interface, and its CHANGELOG lists all three under "Changed (breaking)". The CHANGELOG also warns: "Pre-1.0.0 versions … may introduce breaking changes between beta releases."</p>
 
     <section class="card" data-kind="try" aria-labelledby="try">
       <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: breaking or not?</h2>
@@ -131,9 +131,14 @@ export 'src/rag/bm25.dart';
 export 'src/rag/knowledge_source.dart';
 export 'src/rag/text_chunker.dart';
 export 'src/session/bitnet_session.dart';
-export 'src/session/json_shape.dart';</code></pre>
+export 'src/session/chat_store.dart';
+export 'src/session/chat_store_file.dart'
+    if (dart.library.js_interop) 'src/session/chat_store_web.dart';
+export 'src/session/json_shape.dart';
+export 'src/session/session_lifecycle.dart';</code></pre>
+      <p>Since 0.4.0 the package has a second entry file, <code>lib/bitnet_core.dart</code>, for Dart programs without Flutter. It exports a smaller set: the engine, the sessions, the model catalog and the chat stores, but not the model download, the device checks, RAG or <code>session_lifecycle.dart</code> (which needs Flutter&#39;s widgets). Two entry files for two kinds of user is a common pattern; the <code>hide</code> clause is the same in both. (<a href="../appendix/dart-without-flutter.html">Appendix A3</a> tells the whole story.)</p>
       <p>And the options class (some fields trimmed):</p>
-<pre data-lang="dart" data-file="lib/src/engine/generation_options.dart" data-hl="13,14,17,21,23,34,46,52"><code>/// How a single generation is decoded.
+<pre data-lang="dart" data-file="lib/src/engine/generation_options.dart" data-hl="13,14,17,21,23,35,48,54"><code>/// How a single generation is decoded.
 ///
 /// Two presets cover almost every app:
 ///
@@ -162,14 +167,16 @@ final class GenerationOptions {
     this.grammar,
     this.stop = const [],
     this.addBos = true,
-  });
+    // …
+  }) : assert(cacheSlot &gt;= 0);
 
   /// Greedy, deterministic decoding with no repetition penalty — for
   /// extraction, classification and other structured output.
   const GenerationOptions.precise({
     this.maxNewTokens = 256,
     // …
-  })  : temperature = 0,
+  })  : assert(cacheSlot &gt;= 0),
+        temperature = 0,
         // …
         seed = 0;
 
@@ -348,7 +355,7 @@ FakeOptions(maxTokens: 2, stopAt: null)</code></pre>
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-02"></footer>
+<footer data-footer data-reviewed="2026-12-03"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

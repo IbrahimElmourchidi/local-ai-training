@@ -10,8 +10,8 @@ window.SITE = {
   slug: "phase-1-dart-foundations",
   title: "Dart Foundations for Plugin Authors",
   accent: "#4fa3ff",
-  packageVersion: "0.3.0-beta.1",
-  packageCommit: "f18e6d7",
+  packageVersion: "0.4.0-beta.1",
+  packageCommit: "26ad440",
   soon: ["playground", "cheatsheet", "capstone", "resources", "level-quiz"],
   modules: [
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
@@ -20,7 +20,7 @@ window.SITE = {
     { n: 3, slug: "03-isolates", title: "Isolates", subtitle: "Heavy work off the UI thread", level: "intermediate", minutes: 75 },
     { n: 4, slug: "04-modern-types", title: "Modern Dart types: class modifiers, records, patterns", subtitle: "Sealed results, tuples without classes, and exhaustive switches", level: "intermediate", minutes: 45 },
     { n: 5, slug: "05-bytes-utf8", title: "Bytes, UTF-8 and streaming text", subtitle: "Why a token can be half a character", level: "intermediate", minutes: 50 },
-    { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 40 },
+    { n: 6, slug: "06-conditional-imports", title: "One codebase, many platforms: conditional imports", subtitle: "One API, a native file and a web file, chosen at compile time", level: "intermediate", minutes: 45 },
     { n: 7, slug: "07-errors", title: "Errors and exceptions as part of your API", subtitle: "Exception vs Error, and failures callers can switch on", level: "beginner", minutes: 35 },
     { n: 8, slug: "08-api-design", title: "Designing a package API", subtitle: "What lib/ exports, what stays in lib/src/, and why", level: "intermediate", minutes: 45 },
     { n: 9, slug: "09-testing-basics", title: "Testing async Dart code", subtitle: "Tests for futures, streams and fakes, without a real model", level: "intermediate", minutes: 60 }
@@ -29,7 +29,8 @@ window.SITE = {
      (docs/SITE_SPEC.md §4b). Not counted in module progress or phase time. */
   appendix: [
     { id: "A1", slug: "sdk-versions", title: "Why the package needs Dart 3.14 and Flutter 3.50", summary: "What a minimum SDK version means, what really forces it, and how to choose one for your own package.", minutes: 15, text: "sdk constraint environment pubspec language version minimum version solving failed wildcard trailing comma jnigen objective_c dart migrate" },
-    { id: "A2", slug: "chat-history-at-scale", title: "How big AI services keep a chat's history", summary: "DeepSeek, GLM and others also resend the whole chat. What the 'vectors' really are, and what they add on top.", minutes: 15, text: "deepseek glm z.ai stateless api context caching kv cache prefix vllm sglang radixattention mla latent vector memory embeddings summary compact" }
+    { id: "A2", slug: "chat-history-at-scale", title: "How big AI services keep a chat's history", summary: "DeepSeek, GLM and others also resend the whole chat. What the 'vectors' really are, and what they add on top.", minutes: 15, text: "deepseek glm z.ai stateless api context caching kv cache prefix vllm sglang radixattention mla latent vector memory embeddings summary compact cache slot snapshot persist disk facts" },
+    { id: "A3", slug: "dart-without-flutter", title: "Using the package without Flutter", summary: "Why the package depends on Flutter, what bitnet_core.dart allows plain Dart programs since 0.4.0, and what full Dart-only support would take.", minutes: 10, text: "flutter dependency plain dart dart run cli bitnet_core.dart foundation meta path_provider rootBundle jni_flutter requires the Flutter SDK split package build hooks LD_LIBRARY_PATH" }
   ],
   /* Keep in step with glossary.html (same ids, same definitions). */
   glossary: [
@@ -89,7 +90,7 @@ window.SITE = {
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
     { title: "M00 · Your first Dart program", url: "learn/00-welcome.html#first-program", text: "dart create -t console dart run bin lib test pubspec.yaml" },
     { title: "M00 · The map: from a tap to the CPU", url: "learn/00-welcome.html#layers", text: "layers session engine isolate ffi c bridge llama.cpp cpu web worker wasm" },
-    { title: "M00 · Does the session send the whole chat every time?", url: "learn/00-welcome.html#whole-chat", text: "chat history prompt template resend conversation memory maxHistoryTurns clearHistory KV cache prefix reuse" },
+    { title: "M00 · Does the session send the whole chat every time?", url: "learn/00-welcome.html#whole-chat", text: "chat history prompt template resend conversation memory maxHistoryTurns trimHistoryTo facts transcript clear KV cache prefix reuse cache slot" },
     { title: "M00 · Where each phase fits", url: "learn/00-welcome.html#phases", text: "phases overview course plan" },
     { title: "M00 · How to use this site", url: "learn/00-welcome.html#this-site", text: "notes progress search glossary simulation" },
     { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" },
@@ -126,7 +127,8 @@ window.SITE = {
     { title: "M06 · Which Dart libraries exist on the web", url: "learn/06-conditional-imports.html#libraries", text: "dart:ffi dart:io dart:isolate dart:js_interop web compile error UnsupportedError" },
     { title: "M06 · Conditional import syntax", url: "learn/06-conditional-imports.html#syntax", text: "conditional import export if dart.library stub" },
     { title: "M06 · dart.library.js_interop vs dart.library.html", url: "learn/06-conditional-imports.html#which-flag", text: "dart2wasm dart2js html js_interop kIsWeb flag" },
-    { title: "M06 · Pick a build target (try it)", url: "learn/06-conditional-imports.html#try", text: "platform picker android ios linux web wasm" },
+    { title: "M06 · dart.library.ui: Flutter or plain Dart", url: "learn/06-conditional-imports.html#flutter-flag", text: "dart:ui flutter plain dart dart run three-way chain order first true wins engine_factory createEngine" },
+    { title: "M06 · Pick a build target (try it)", url: "learn/06-conditional-imports.html#try", text: "platform picker android ios linux plain dart cli web wasm" },
     { title: "M06 · Conditional import vs runtime check", url: "learn/06-conditional-imports.html#compare", text: "kIsWeb Platform.isAndroid runtime compile time" },
     { title: "M07 · Exception or Error?", url: "learn/07-errors.html#exception-vs-error", text: "Exception Error RangeError StateError catch bug" },
     { title: "M07 · try, on, catch, rethrow, finally", url: "learn/07-errors.html#toolkit", text: "try on catch stack trace rethrow finally" },
