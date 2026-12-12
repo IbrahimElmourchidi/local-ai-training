@@ -178,3 +178,22 @@ edited; their stale anchors are listed in the handover for their phase gate.
 Supersedes the single fixed snapshot in AGENTS.md §3 for built sites.
 **Consequences:** Phase 1 now matches `0.4.0-beta.1` @ `26ad440`. A package
 update is a normal task, not a rewrite.
+
+## D-015 — 2026-12-12 — Follow the newest package code, committed or not
+
+**Context:** The user added "Memory for long chats" to the package
+(compaction between turns, recall, message ids, interrupted replies) without
+committing it; `HEAD` stayed `26ad440`. D-014 pins a site to one commit, so
+the site could not name this state. The user (N-008): "we should match the
+most recent version no matter the number of commits".
+**Decision:** A site matches the package as it is on disk at the time of the
+update, including uncommitted changes. `SITE.packageCommit` then reads
+`<HEAD> + uncommitted changes (<date>)`, and the session log records the
+SHA-256 of `git diff HEAD` plus the untracked files' contents, so the state
+can be recognised later. Measurements run on a copy of the tracked and
+untracked files (`git ls-files -co --exclude-standard`), never in the
+package. When those changes are later committed unchanged, only
+`SITE.packageCommit` is updated. Amends D-014 (which otherwise stands).
+**Consequences:** Every package update starts with `git status`, not only
+`git log`. Phase 1 matches `26ad440` + the uncommitted changes of
+2026-12-12.

@@ -47,15 +47,18 @@ llama.cpp, Android/iOS/Linux native builds and a WebAssembly web target.
 
 - Path: `/media/hema/work/Utanium/packages/bitnet_flutter_ai`
 - Snapshot the curricula were written against: version `0.3.0-beta.1`,
-  commit `f18e6d7`. Each site's pages match the commit in its
-  `SITE.packageCommit` (Phase 1: `0.4.0-beta.1` @ `26ad440`, since
-  2026-12-03, D-014).
+  commit `f18e6d7`. Each site's pages match the package **as it is on disk
+  now**, committed or not, recorded in its `SITE.packageCommit` (Phase 1:
+  `0.4.0-beta.1` @ `26ad440` + uncommitted changes of 2026-12-12, D-014,
+  D-015). Check `git status` in the package, not only `git log`.
 - **Never modify anything in that folder.** Only read it.
 - When you quote its code in a lesson, read the file first, quote it exactly
   (trimmed with `// …` is fine), and give the package-relative path, e.g.
   `lib/src/engine/engine_native.dart`. If the code changed since the site's
-  `SITE.packageCommit`, re-check every quote and claim on that site, then
-  update `SITE.packageCommit` (the footers show it) and the session log.
+  `SITE.packageCommit` (new commits or new uncommitted changes), re-check
+  every quote and claim on that site, then update `SITE.packageCommit` (the
+  footers show it) and the session log (with the checksum of the
+  uncommitted changes, D-015).
 - The package already has its own guide in
   `step_by_step_build_guides/` (a rebuild roadmap plus a small reference site).
   We may link to it as further reading; we don't copy it.

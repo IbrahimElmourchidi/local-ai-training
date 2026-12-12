@@ -11,7 +11,7 @@ window.SITE = {
   title: "Dart Foundations for Plugin Authors",
   accent: "#4fa3ff",
   packageVersion: "0.4.0-beta.1",
-  packageCommit: "26ad440",
+  packageCommit: "26ad440 + uncommitted changes (2026-12-12)",
   soon: ["playground", "cheatsheet", "capstone", "resources", "level-quiz"],
   modules: [
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },
@@ -29,7 +29,7 @@ window.SITE = {
      (docs/SITE_SPEC.md §4b). Not counted in module progress or phase time. */
   appendix: [
     { id: "A1", slug: "sdk-versions", title: "Why the package needs Dart 3.14 and Flutter 3.50", summary: "What a minimum SDK version means, what really forces it, and how to choose one for your own package.", minutes: 15, text: "sdk constraint environment pubspec language version minimum version solving failed wildcard trailing comma jnigen objective_c dart migrate" },
-    { id: "A2", slug: "chat-history-at-scale", title: "How big AI services keep a chat's history", summary: "DeepSeek, GLM and others also resend the whole chat. What the 'vectors' really are, and what they add on top.", minutes: 15, text: "deepseek glm z.ai stateless api context caching kv cache prefix vllm sglang radixattention mla latent vector memory embeddings summary compact cache slot snapshot persist disk facts" },
+    { id: "A2", slug: "chat-history-at-scale", title: "How big AI services keep a chat's history", summary: "DeepSeek, GLM and others also resend the whole chat. What the 'vectors' really are, and what they add on top.", minutes: 15, text: "deepseek glm z.ai stateless api context caching kv cache prefix vllm sglang radixattention mla latent vector memory embeddings summary compact cache slot snapshot persist disk facts compactAtFraction between turns recallExchanges recall lastRecalled bm25 retrieval" },
     { id: "A3", slug: "dart-without-flutter", title: "Using the package without Flutter", summary: "Why the package depends on Flutter, what bitnet_core.dart allows plain Dart programs since 0.4.0, and what full Dart-only support would take.", minutes: 10, text: "flutter dependency plain dart dart run cli bitnet_core.dart foundation meta path_provider rootBundle jni_flutter requires the Flutter SDK split package build hooks LD_LIBRARY_PATH" }
   ],
   /* Keep in step with glossary.html (same ids, same definitions). */
@@ -90,7 +90,7 @@ window.SITE = {
     { title: "M00 · Set up your tools", url: "learn/00-welcome.html#setup", text: "flutter --version dart --version flutter doctor -v install sdk" },
     { title: "M00 · Your first Dart program", url: "learn/00-welcome.html#first-program", text: "dart create -t console dart run bin lib test pubspec.yaml" },
     { title: "M00 · The map: from a tap to the CPU", url: "learn/00-welcome.html#layers", text: "layers session engine isolate ffi c bridge llama.cpp cpu web worker wasm" },
-    { title: "M00 · Does the session send the whole chat every time?", url: "learn/00-welcome.html#whole-chat", text: "chat history prompt template resend conversation memory maxHistoryTurns trimHistoryTo facts transcript clear KV cache prefix reuse cache slot" },
+    { title: "M00 · Does the session send the whole chat every time?", url: "learn/00-welcome.html#whole-chat", text: "chat history prompt template resend conversation memory maxHistoryTurns trimHistoryTo facts transcript clear KV cache prefix reuse cache slot compactAtFraction compaction between turns recallExchanges recall interrupted message id" },
     { title: "M00 · Where each phase fits", url: "learn/00-welcome.html#phases", text: "phases overview course plan" },
     { title: "M00 · How to use this site", url: "learn/00-welcome.html#this-site", text: "notes progress search glossary simulation" },
     { title: "M00 · The package's public API file", url: "learn/00-welcome.html#package", text: "lib/bitnet_flutter_ai.dart export hide src" },

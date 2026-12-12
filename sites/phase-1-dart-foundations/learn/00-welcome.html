@@ -120,13 +120,13 @@ How can I save more?&lt;|eot_id|&gt;BITNETAssistant:<mark> Track your spending f
     <p>Three things keep this from getting slower and slower:</p>
     <ul>
       <li><strong>The start isn&#39;t processed again.</strong> The second prompt begins with the first prompt plus the model&#39;s reply, letter for letter. The C bridge keeps the work it did for earlier prompts, reuses it for the part that matches, and only processes the rest (<code>native/bn_core.inc</code>: "Longest common prefix with what is already in the KV cache"). We measured it with the real model: from the 2nd to the 6th message, each prompt needed only 14 to 16 new tokens processed, while the prompts grew to 319 tokens. Each session keeps its own copy of that work (its own <em>cache slot</em>), so two chats on one engine don&#39;t throw each other&#39;s away. How this memory, the <em>KV cache</em>, works is Phase 6.</li>
-      <li><strong>Old messages are dropped in one block.</strong> The model sees a window of recent messages, <code>session.history</code>. It keeps at most 40 entries (<code>maxHistoryTurns</code>; a question and its reply are two), and fewer if the prompt would leave no room for the reply. Past that, the oldest messages are dropped in one go, down to half (<code>trimHistoryTo</code>). The start of the prompt then changes, so that one message is processed in full again. Dropping a whole block at once means this happens once per block, not on every message.</li>
-      <li><strong>Facts from dropped messages are kept.</strong> Before forgetting a block, the session asks the model to list the facts the user stated in it (a name, an income, a goal) and puts that list near the start of every later prompt (<code>session.facts</code>; on by default, <code>summarizeDroppedTurns</code>). In our test the user said "My name is Sara and I earn 4,200 dollars a month after tax" early on. After that message was dropped, the list read <code>Name: Sara</code>, <code>Monthly income: 4,200 dollars</code>, and the model still answered "Your name is Sara." Without the list it replied that it didn&#39;t have that information.</li>
+      <li><strong>Old messages are dropped in one block.</strong> The model sees a window of recent messages, <code>session.history</code>. It keeps at most 40 entries (<code>maxHistoryTurns</code>; a question and its reply are two), and fewer if the prompt would leave no room for the reply. Past that, the oldest messages are dropped in one go, down to half (<code>trimHistoryTo</code>). The start of the prompt then changes, so the whole shorter window has to be processed again. Dropping a whole block at once means this happens once per block, not on every message. And the session doesn&#39;t wait for the message that no longer fits: as soon as the window is 80% full (<code>compactAtFraction</code>), it drops the block and processes the shorter window <em>right after a reply</em>, while you are reading it, so your next message doesn&#39;t wait.</li>
+      <li><strong>Facts from dropped messages are kept.</strong> Before forgetting a block, the session asks the model to list the facts the user stated in it (a name, an income, a goal) and puts that list near the start of every later prompt (<code>session.facts</code>; on by default, <code>summarizeDroppedTurns</code>). In our test the user said "My name is Sara and I earn 4,200 dollars a month after tax" early on. After that message was dropped, the list began with "My name is Sara." and "I earn 4,200 dollars a month after tax." (the facts are written in the user&#39;s words), and the model still answered "Your name is Sara." Without the list it replied that it didn&#39;t have that information.</li>
     </ul>
-    <p>You can look at all of this yourself. <code>session.transcript</code> is the whole conversation, for your screen; by default the session never shortens it. <code>session.history</code> is the window the model sees, <code>session.facts</code> the list. <code>session.clear()</code> starts a new conversation (the older <code>clearHistory()</code> is deprecated).</p>
+    <p>You can look at all of this yourself. <code>session.transcript</code> is the whole conversation, for your screen; by default the session never shortens it. Each message in it has an <code>id</code> (a stable key for a list item) and an <code>interrupted</code> flag, set when a reply was cut off (the app stopped listening, or closed mid-reply). <code>session.history</code> is the window the model sees, <code>session.facts</code> the list. <code>session.clear()</code> starts a new conversation (the older <code>clearHistory()</code> is deprecated). One more option is off by default: with <code>recallExchanges</code>, each new message brings back older messages about the same thing, after they have left the window (A2 below explains how).</p>
     <aside class="callout side">
       <span class="callout-title">Side topic (optional)</span>
-      <p><a href="../appendix/chat-history-at-scale.html">A2 · How big AI services keep a chat's history</a>: DeepSeek and GLM resend the whole chat too. What the "vectors" are, and what big servers add on top.</p>
+      <p><a href="../appendix/chat-history-at-scale.html">A2 · How big AI services keep a chat's history</a>: DeepSeek and GLM resend the whole chat too. What the "vectors" are, what big servers add on top, and how the package&#39;s recall finds old messages.</p>
     </aside>
 
     <h3 id="why-layers">Why so many layers?</h3>
@@ -269,7 +269,7 @@ dart analyze   # prints: No issues found!</code></pre>
 <pre data-lang="bash"><code>grep -rn "class BitNetEngine" lib
 # lib/src/engine/bitnet_engine.dart:228:abstract interface class BitNetEngine {</code></pre>
         <p>The words <code>abstract interface class</code> mean "a type that only describes methods". Module 04 explains these class modifiers.</p>
-        <p class="muted">Tested with Dart 3.14.0 on Linux, package at commit 26ad440.</p>
+        <p class="muted">Tested with Dart 3.14.0 on Linux, package at commit 26ad440 (re-checked 2026-12-12 with the uncommitted changes: same line).</p>
       </details>
     </section>
 
@@ -308,7 +308,7 @@ dart analyze   # prints: No issues found!</code></pre>
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-03"></footer>
+<footer data-footer data-reviewed="2026-12-12"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

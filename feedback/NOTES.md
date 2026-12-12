@@ -17,6 +17,7 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 | N-005 | 2026-12-02 | learn/00-welcome.html#whole-chat → appendix A2 | missing | local | P3 | applied | L-003 |
 | N-006 | 2026-12-02 | package (why Flutter?) → appendix A3 | missing | local | P3 | applied | L-003 |
 | N-007 | 2026-12-02 | learn/00-welcome.html#setup → appendix A1 | missing + idea | global | P2 | applied | L-003 |
+| N-008 | 2026-12-12 | package updates (process) | process | global | P1 | applied | L-004 |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -179,6 +180,24 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 - closed: 2026-12-02 (session 04)
 
 (The same export also carried the N-004 note, unchanged: already recorded and applied.)
+
+### N-008 — Follow the newest package code, committed or not
+- date: 2026-12-12 · source: chat (session 06, while updating Phase 1)
+- where: process: how a site follows the reference package (D-014)
+- user's words:
+  > we should match the most recent version no matter the number of commits
+- type: process · scope: global · priority: P1
+- action: Read as: a site matches the package as it is on disk now, also
+  when the newest work is not committed (here: uncommitted "Memory for long
+  chats" on top of `26ad440`). New decision D-015 amends D-014: the site
+  records the commit plus "working tree" and a checksum of the uncommitted
+  changes; the footer shows it. Rule L-004. Phase 1 is updated to the
+  current working tree in this session.
+- files: docs/DECISIONS.md, feedback/LESSONS.md, AGENTS.md §3,
+  sites/phase-1-dart-foundations/*
+- lesson: L-004
+- status: applied
+- closed: 2026-12-12 (session 06)
 
 ---
 

@@ -219,7 +219,7 @@ extension BitNetEngineText on BitNetEngine {
         sub = engine.generateTokens(prompt, options: o).listen(
           (e) {
             if (e.prompt != null) _lastPromptStats = e.prompt;
-            reply.write(e.text);
+            f.reply.write(e.text);
             // …
             if (!consumerGone) out.add(text);
           },
@@ -236,10 +236,10 @@ extension BitNetEngineText on BitNetEngine {
       <h3 id="package-notice">What to notice</h3>
       <ol class="notice">
         <li>The values come from another stream's callbacks, not from one loop, so this is a <code>StreamController</code>, not <code>async*</code>.</li>
-        <li><code>onCancel</code> passes the cancel on: when the app stops listening, the session cancels the engine subscription, and the model stops. That's the walkthrough's lesson in real code.</li>
+        <li><code>onCancel</code> passes the cancel on: when the app stops listening, the session cancels the engine subscription, and the model stops. That's the walkthrough's lesson in real code. The reply so far is kept (<code>keepReply: true</code>) and marked as cut off: <code>ChatMessage.interrupted</code>, so the app can show it as unfinished.</li>
         <li>Errors are forwarded with <code>addError(e, st)</code>, keeping the stack trace (module 07).</li>
         <li><code>chat()</code> returns <code>out.stream</code> at once; the work runs later.</li>
-        <li>The session keeps the full text in <code>reply</code> but sends the app a lightly cleaned <code>text</code>: the hidden lines drop the space the model writes before its first word (module 00 shows why the model writes it).</li>
+        <li>The session keeps the full text in <code>f.reply</code> (<code>f</code> is the reply in progress, kept on the session so a save during the reply can store what was written so far) but sends the app a lightly cleaned <code>text</code>: the hidden lines drop the space the model writes before its first word (module 00 shows why the model writes it).</li>
       </ol>
     </section>
 
@@ -325,7 +325,7 @@ consumer read 10 tokens</code></pre>
   <aside data-toc></aside>
 </div>
 
-<footer data-footer data-reviewed="2026-12-03"></footer>
+<footer data-footer data-reviewed="2026-12-12"></footer>
 
 <script src="../assets/site-data.js"></script>
 <script src="../assets/core/core.js"></script>

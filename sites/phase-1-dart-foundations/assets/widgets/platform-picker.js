@@ -12,7 +12,7 @@
    Importing dart:ffi fails on both web compilers: dart2js "Dart library
    'dart:ffi' is not available on this platform."; dart2wasm "'dart:ffi' can't
    be imported when compiling to Wasm".
-   Imports are those of bitnet_flutter_ai 0.4.0-beta.1 @ 26ad440. From
+   Imports are those of bitnet_flutter_ai 0.4.0-beta.1 @ 26ad440 + uncommitted changes of 2026-12-12. From
    lib/bitnet_core.dart (plain Dart) only the engine and chat-store imports
    are reached. */
 Widgets.register("platform-picker", function (el) {

@@ -9,6 +9,8 @@ notes that caused it. When a lesson becomes part of `docs/CONTENT_GUIDE.md` or
 |---|---|---|---|---|
 | L-001 | State the full phase time estimate in every report and keep it in the roadmap | N-001 | process | active |
 | L-002 | Anything not built yet must look not-built wherever it appears; preview servers must serve what the instructions point to | N-002 | design, process | active |
+| L-003 | Side topics go to an appendix page, not into the module | N-007 | content, design | active |
+| L-004 | Match the newest package code on disk, committed or not | N-008 | process | active |
 
 Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 `retired` (no longer true; say why).
@@ -47,6 +49,18 @@ Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 - applies to: content, design
 - status: active
 - folded into: docs/SITE_SPEC.md §4b, D-013
+
+### L-004 — Match the newest package code on disk, committed or not
+- from: N-008
+- why: the user keeps working in the package between sessions and doesn't
+  always commit; the site should teach what the code does now.
+- how to apply: at the start of a package update run `git status` and
+  `git log` in the package. Update the site to the working tree; set
+  `SITE.packageCommit` to `<HEAD> + uncommitted changes (<date>)` and log
+  the checksum (D-015). Run measurements on a copy of the working tree.
+- applies to: process
+- status: active
+- folded into: AGENTS.md §3, D-015
 
 ---
 

@@ -1,7 +1,7 @@
 # HANDOVER — read this first, rewrite it last
 
-_Last updated: 2026-12-03, end of session 05 (Phase 1 updated to the
-package's 0.4.0-beta.1; appendix A3)._
+_Last updated: 2026-12-12, end of session 06 (Phase 1 follows the package's
+uncommitted "Memory for long chats"; N-008, D-015)._
 
 ## Current state
 
@@ -11,9 +11,10 @@ package's 0.4.0-beta.1; appendix A3)._
   support (D-013, `docs/SITE_SPEC.md` §4b).
 - **Phase 1 site** (`sites/phase-1-dart-foundations/`):
   - All 10 modules are written, status `done (waiting for your review)`.
-  - **Matches package `0.4.0-beta.1` @ `26ad440`** (`SITE.packageCommit`,
-    D-014). Session 05 re-checked every quote and claim and re-measured the
-    numbers with the real model; see the session log for what changed.
+  - **Matches package `0.4.0-beta.1` @ `26ad440` + the uncommitted changes
+    of 2026-12-12** (`SITE.packageCommit`, D-014, D-015). Checksum of those
+    changes in the session 06 log. Session 06 re-checked every quote and
+    claim and re-measured compaction, recall and facts with the real model.
   - **Appendix:** A1 `sdk-versions.html`, A2 `chat-history-at-scale.html`
     (both updated for 0.4.0), A3 `dart-without-flutter.html` (new, N-006).
   - Phase time: 480 min of modules (M06 went 40 → 45) + capstone ~3 h ≈ 11 h.
@@ -39,9 +40,13 @@ package's 0.4.0-beta.1; appendix A3)._
    note in `feedback/NOTES.md` first (exact words), then fix. Set a module to
    `reviewed` when it's approved.
 2. Side-topic questions become appendix entries (L-003).
-3. If the package moves again: follow D-014 (mechanical quote check, claim
-   re-read, re-measure, update `SITE.packageCommit`). The quote-check script
-   is described in the session 05 log; rebuild it in the scratchpad.
+3. If the package moves again (check `git status` too, not only
+   `git log`: L-004): follow D-014/D-015 (mechanical quote check, claim
+   re-read, re-measure, update `SITE.packageCommit`). The quote-check and
+   headless-Chrome scripts are described in the session 06 log; rebuild
+   them in the scratchpad. If the user commits the 2026-12-12 changes
+   unchanged (same checksum), only `SITE.packageCommit` and the widget
+   header comments need the new hash.
 4. Build the site pages: playground (reuse the module widgets), cheat sheet,
    level quiz, resources, then the capstone ("Fake LLM engine"). Remove each
    key from `SITE.soon` when its page is built, and add the home page's
@@ -61,7 +66,7 @@ package's 0.4.0-beta.1; appendix A3)._
 
 ## Open learner notes
 
-- None. N-006 is applied (A3).
+- None. N-008 is applied (D-015, L-004).
 
 ## Known issues / things to verify while writing
 
@@ -104,3 +109,13 @@ package's 0.4.0-beta.1; appendix A3)._
   - the pubspec still depends on Flutter, so a standalone Dart SDK can't
     install the package (A3);
   - iOS xcframeworks aren't rebuilt for ABI v4 (`ios/WORK_LEFT.md`).
+  - **Bug (uncommitted code, 2026-12-12):** between-turns compaction
+    (`_maintain`) takes its budget from the session's `options`, not the
+    turn's. With a 512-token context and default `maxNewTokens` 512 the
+    budget is 0: every reply cuts the window to its last exchange, and
+    `contextUsage` shows `/ 0 tokens`. Makes `session_reuse_test.dart`
+    "eviction when full" fail. Pages don't depend on it (default 4,096
+    context). Tell the user; the package is theirs to fix.
+  - `ChatMessage`'s constructor is no longer `const` (breaking, not listed
+    as breaking in the CHANGELOG).
+  - The facts list can contain "I have no … mentioned." lines.

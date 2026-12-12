@@ -7,7 +7,7 @@ Update this file at the end of every session.
 
 | Phase | Site | Modules | Learner time (est.) | Status |
 |---|---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; matches package 0.4.0-beta.1 @ 26ad440; site pages + capstone todo) |
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; matches package 0.4.0-beta.1 @ 26ad440 + uncommitted changes of 2026-12-12; site pages + capstone todo) |
 | 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | todo |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | ~11.5 h (685 min) + capstone ~4 h ≈ 15.5 h | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | ~10 h (585 min) + capstone ~4 h ≈ 14 h | todo |
@@ -54,6 +54,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | `glossary.html` | drafted (grows with each module) |
 | `appendix/` (side topics, D-013) | A1 SDK versions, A2 chat history at scale (both updated 2026-12-03 for 0.4.0), A3 using the package without Flutter (2026-12-03, N-006); all waiting for your review |
 | Package update to 0.4.0-beta.1 @ 26ad440 (D-014) | done 2026-12-03: M00, M02, M06 (+ widget), M08, M09, A1, A2 updated; A3 added; numbers re-measured with the real model |
+| Package update to 26ad440 + uncommitted "Memory for long chats" (D-015, N-008) | done 2026-12-12: M00, M02, M09, A1, A2, A3, package explorer updated; compaction, recall and facts re-measured with the real model |
 | `cheatsheet.html` | todo |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |

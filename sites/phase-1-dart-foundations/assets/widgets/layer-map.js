@@ -4,7 +4,7 @@
    highlights the layer named in the step's state.
    state = { on: "<layer id>", dir: "down" | "up", carry: "what travels at this step" }
    Layer facts come from the package README "Architecture" section and the
-   files named here (bitnet_flutter_ai 0.4.0-beta.1 @ 26ad440). */
+   files named here (bitnet_flutter_ai 0.4.0-beta.1 @ 26ad440 + uncommitted changes of 2026-12-12). */
 Widgets.register("layer-map", function (el) {
   var esc = Core.esc;
   var LAYERS = [
