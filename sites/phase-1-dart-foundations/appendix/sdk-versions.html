@@ -111,7 +111,7 @@ _resolveModelPath = resolveModelPath ?? ((_, _) async =&gt; '/fake'),</code></pr
     '$home/.local/share/bitnet_flutter_ai',
   ];</code></pre>
     <p>The <code>?</code> in front of an element means "add this only if it isn't <code>null</code>": without the environment variable, the list has one folder. The Dart docs: "Null-aware collection elements require a language version of at least 3.8." Below that the analyzer says "This requires the 'null-aware-elements' language feature to be enabled."</p>
-    <p>The session&#39;s memory code (the uncommitted changes of 2026-12-12) uses the same feature twice more in <code>lib/src/session/bitnet_session.dart</code>: in a list (line 1117) and as a map value, where <code>?</code> leaves the whole entry out when the value is <code>null</code> (line 1309):</p>
+    <p>The session&#39;s memory code (added in 0.4.0-beta.1, commit <code>b462203</code>) uses the same feature twice more in <code>lib/src/session/bitnet_session.dart</code>: in a list (line 1117) and as a map value, where <code>?</code> leaves the whole entry out when the value is <code>null</code> (line 1309):</p>
 <pre data-lang="dart" data-file="lib/src/session/bitnet_session.dart"><code>        ?_turnIds[t],
 // …
         'id': ?_turnIds[t],</code></pre>
@@ -157,7 +157,7 @@ dart pub get          # version solving failed</code></pre>
 
     <h2 id="sources">Sources</h2>
     <ul>
-      <li>Package <code>pubspec.yaml</code> and <code>CHANGELOG.md</code> at 0.3.0-beta.1 (<code>f18e6d7</code>) and 0.4.0-beta.1 (<code>26ad440</code>, where the dependency checks were re-run; the analyzer check was re-run on 2026-12-12 with the uncommitted changes); <code>pubspec.yaml</code> at 0.2.0-beta.1 (<code>9f1ef82</code>).</li>
+      <li>Package <code>pubspec.yaml</code> and <code>CHANGELOG.md</code> at 0.3.0-beta.1 (<code>f18e6d7</code>) and 0.4.0-beta.1 (<code>26ad440</code>, where the dependency checks were re-run; the analyzer check was re-run on 2026-12-12 with the changes later committed as <code>b462203</code>); <code>pubspec.yaml</code> at 0.2.0-beta.1 (<code>9f1ef82</code>).</li>
       <li>Dart docs, <a href="https://dart.dev/language/versioning">Language versioning</a>.</li>
       <li>Dart docs, <a href="https://dart.dev/resources/language/evolution">Language evolution</a> (Dart 3.7: wildcard variables).</li>
       <li>Dart docs, <a href="https://dart.dev/language/collections">Collections</a> (null-aware elements, language version 3.8).</li>

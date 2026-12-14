@@ -9,8 +9,8 @@ notes that caused it. When a lesson becomes part of `docs/CONTENT_GUIDE.md` or
 |---|---|---|---|---|
 | L-001 | State the full phase time estimate in every report and keep it in the roadmap | N-001 | process | active |
 | L-002 | Anything not built yet must look not-built wherever it appears; preview servers must serve what the instructions point to | N-002 | design, process | active |
-| L-003 | Side topics go to an appendix page, not into the module | N-007 | content, design | active |
-| L-004 | Match the newest package code on disk, committed or not | N-008 | process | active |
+| L-003 | Side topics go to an appendix page, not into the module | N-007 | content, design | folded (SITE_SPEC §4b) |
+| L-004 | Match the newest package code on disk, committed or not | N-008 | process | folded (AGENTS §3) |
 
 Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
 `retired` (no longer true; say why).
@@ -47,7 +47,7 @@ Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
   `appendix/<slug>.html`, and write the full answer there (SITE_SPEC §4b).
   Learner questions that are side topics become new appendix entries.
 - applies to: content, design
-- status: active
+- status: folded (Phase 1 gate, 2026-12-14); still applies to every module
 - folded into: docs/SITE_SPEC.md §4b, D-013
 
 ### L-004 — Match the newest package code on disk, committed or not
@@ -59,8 +59,8 @@ Status: `active` (apply it now) · `folded` (now in a guide: §ref) ·
   `SITE.packageCommit` to `<HEAD> + uncommitted changes (<date>)` and log
   the checksum (D-015). Run measurements on a copy of the working tree.
 - applies to: process
-- status: active
-- folded into: AGENTS.md §3, D-015
+- status: folded (Phase 1 gate, 2026-12-14); still applies to every session
+- folded into: AGENTS.md §3, D-015; check script `tools/quotecheck.py`
 
 ---
 

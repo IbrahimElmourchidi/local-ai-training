@@ -7,8 +7,8 @@ Update this file at the end of every session.
 
 | Phase | Site | Modules | Learner time (est.) | Status |
 |---|---|---|---|---|
-| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | in progress (M00–M09 done, waiting for review; matches package 0.4.0-beta.1 @ 26ad440 + uncommitted changes of 2026-12-12; site pages + capstone todo) |
-| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | todo |
+| 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | modules reviewed, gate passed 2026-12-14 (D-016); matches package 0.4.0-beta.1 @ b462203; playground, cheat sheet, level quiz, resources, capstone deferred |
+| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | in progress (scaffold + M00 done 2026-12-14; package 0.4.0-beta.1 @ b462203) |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | ~11.5 h (685 min) + capstone ~4 h ≈ 15.5 h | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | ~10 h (585 min) + capstone ~4 h ≈ 14 h | todo |
 | 5 | `sites/phase-5-web-wasm` | 9 + capstone | ~8 h (465 min) + capstone ~3 h ≈ 11 h | todo |
@@ -34,16 +34,16 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
-| M00 | Welcome & the map of the package | `learn/00-welcome.html` | Beginner | 20 | done (2026-12-02; waiting for your review) |
-| M01 | Futures & async/await | `learn/01-futures.html` | Beginner | 45 | done (2026-12-02; waiting for your review) |
-| M02 | Streams | `learn/02-streams.html` | Beginner | 60 | done (2026-12-02; waiting for your review) |
-| M03 | Isolates | `learn/03-isolates.html` | Intermediate | 75 | done (2026-12-02; waiting for your review) |
-| M04 | Modern Dart types: class modifiers, records, patterns | `learn/04-modern-types.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
-| M05 | Bytes, UTF-8 and streaming text | `learn/05-bytes-utf8.html` | Intermediate | 50 | done (2026-12-02; waiting for your review) |
-| M06 | One codebase, many platforms: conditional imports | `learn/06-conditional-imports.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
-| M07 | Errors and exceptions as part of your API | `learn/07-errors.html` | Beginner | 35 | done (2026-12-02; waiting for your review) |
-| M08 | Designing a package API | `learn/08-api-design.html` | Intermediate | 45 | done (2026-12-02; waiting for your review) |
-| M09 | Testing async Dart code | `learn/09-testing-basics.html` | Intermediate | 60 | done (2026-12-02; waiting for your review) |
+| M00 | Welcome & the map of the package | `learn/00-welcome.html` | Beginner | 20 | reviewed (2026-12-14, no notes) |
+| M01 | Futures & async/await | `learn/01-futures.html` | Beginner | 45 | reviewed (2026-12-14, no notes) |
+| M02 | Streams | `learn/02-streams.html` | Beginner | 60 | reviewed (2026-12-14, no notes) |
+| M03 | Isolates | `learn/03-isolates.html` | Intermediate | 75 | reviewed (2026-12-14, no notes) |
+| M04 | Modern Dart types: class modifiers, records, patterns | `learn/04-modern-types.html` | Intermediate | 45 | reviewed (2026-12-14, no notes) |
+| M05 | Bytes, UTF-8 and streaming text | `learn/05-bytes-utf8.html` | Intermediate | 50 | reviewed (2026-12-14, no notes) |
+| M06 | One codebase, many platforms: conditional imports | `learn/06-conditional-imports.html` | Intermediate | 45 | reviewed (2026-12-14, no notes) |
+| M07 | Errors and exceptions as part of your API | `learn/07-errors.html` | Beginner | 35 | reviewed (2026-12-14, no notes) |
+| M08 | Designing a package API | `learn/08-api-design.html` | Intermediate | 45 | reviewed (2026-12-14, no notes) |
+| M09 | Testing async Dart code | `learn/09-testing-basics.html` | Intermediate | 60 | reviewed (2026-12-14, no notes) |
 
 | Site page | Status |
 |---|---|
@@ -52,23 +52,24 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | `learn/index.html` | done |
 | `playground.html` | todo |
 | `glossary.html` | drafted (grows with each module) |
-| `appendix/` (side topics, D-013) | A1 SDK versions, A2 chat history at scale (both updated 2026-12-03 for 0.4.0), A3 using the package without Flutter (2026-12-03, N-006); all waiting for your review |
+| `appendix/` (side topics, D-013) | A1 SDK versions, A2 chat history at scale, A3 using the package without Flutter: reviewed (2026-12-14, no notes) |
 | Package update to 0.4.0-beta.1 @ 26ad440 (D-014) | done 2026-12-03: M00, M02, M06 (+ widget), M08, M09, A1, A2 updated; A3 added; numbers re-measured with the real model |
 | Package update to 26ad440 + uncommitted "Memory for long chats" (D-015, N-008) | done 2026-12-12: M00, M02, M09, A1, A2, A3, package explorer updated; compaction, recall and facts re-measured with the real model |
-| `cheatsheet.html` | todo |
-| `level-quiz.html` | todo |
-| `capstone.html` | todo |
-| `resources.html` | todo |
-| Final QA | todo |
-| **Phase gate**: retro `feedback/retros/phase-1.md`, lessons folded, next curriculum revised, user says go | todo |
+| Package committed as b462203 | done 2026-12-14: quote check (38 blocks) and claim check passed; `SITE.packageCommit` = b462203 |
+| `cheatsheet.html` | todo (deferred, D-016) |
+| `level-quiz.html` | todo (deferred, D-016) |
+| `capstone.html` | todo (deferred, D-016) |
+| `resources.html` | todo (deferred, D-016) |
+| Final QA | todo (with the deferred pages) |
+| **Phase gate**: retro `feedback/retros/phase-1.md`, lessons folded, next curriculum revised, user says go | passed 2026-12-14 (session 07) |
 
 ## Phase 2 — Flutter Plugin Development
 
-Site: `sites/phase-2-flutter-plugins` · curriculum: `curriculum/phase-2-flutter-plugins.md`
+Site: `sites/phase-2-flutter-plugins` · curriculum: `curriculum/phase-2-flutter-plugins.md` (revised at the Phase 1 gate, 2026-12-14)
 
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
-| M00 | Packages, plugins and FFI plugins | `learn/00-package-types.html` | Beginner | 30 | todo |
+| M00 | Packages, plugins and FFI packages | `learn/00-package-types.html` | Beginner | 30 | done (2026-12-14; waiting for your review) |
 | M01 | pubspec.yaml for plugins | `learn/01-pubspec.html` | Beginner | 35 | todo |
 | M02 | Platform channels | `learn/02-platform-channels.html` | Intermediate | 60 | todo |
 | M03 | Type-safe channels with Pigeon | `learn/03-pigeon.html` | Intermediate | 30 | todo |
@@ -80,12 +81,12 @@ Site: `sites/phase-2-flutter-plugins` · curriculum: `curriculum/phase-2-flutter
 
 | Site page | Status |
 |---|---|
-| scaffold + `assets/site-data.js` | todo |
-| `index.html` (home) | todo |
-| `learn/index.html` | todo |
-| `playground.html` | todo |
-| `glossary.html` | todo |
-| `cheatsheet.html` | todo |
+| scaffold + `assets/site-data.js` | done (2026-12-14) |
+| `index.html` (home) | drafted (no Explore tiles until those pages exist) |
+| `learn/index.html` | done |
+| `playground.html` | todo (build with each module: template-chooser so far) |
+| `glossary.html` | drafted (12 terms; grows with each module) |
+| `cheatsheet.html` | todo (add lines with each module) |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |
 | `resources.html` | todo |

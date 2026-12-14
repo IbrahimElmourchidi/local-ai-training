@@ -1,58 +1,47 @@
 # HANDOVER — read this first, rewrite it last
 
-_Last updated: 2026-12-12, end of session 06 (Phase 1 follows the package's
-uncommitted "Memory for long chats"; N-008, D-015)._
+_Last updated: 2026-12-14, end of session 07 (Phase 1 gate passed; Phase 2
+scaffolded and M00 written)._
 
 ## Current state
 
-- Planning is complete: rules in `AGENTS.md`, specs in `docs/`, 7 curricula,
-  the roadmap, the feedback system and the git repo.
-- **Shared design system** (D-010, D-011) is in `shared/`, with appendix
-  support (D-013, `docs/SITE_SPEC.md` §4b).
-- **Phase 1 site** (`sites/phase-1-dart-foundations/`):
-  - All 10 modules are written, status `done (waiting for your review)`.
-  - **Matches package `0.4.0-beta.1` @ `26ad440` + the uncommitted changes
-    of 2026-12-12** (`SITE.packageCommit`, D-014, D-015). Checksum of those
-    changes in the session 06 log. Session 06 re-checked every quote and
-    claim and re-measured compaction, recall and facts with the real model.
-  - **Appendix:** A1 `sdk-versions.html`, A2 `chat-history-at-scale.html`
-    (both updated for 0.4.0), A3 `dart-without-flutter.html` (new, N-006).
-  - Phase time: 480 min of modules (M06 went 40 → 45) + capstone ~3 h ≈ 11 h.
-  - `glossary.html` has 51 terms, mirrored in `SITE.glossary`.
-  - Still `soon` in `SITE.soon`: playground, cheatsheet, capstone,
-    resources, level-quiz.
-- **Hub** `sites/index.html`: Phase 1 is linked; phases 2–7 say "coming
-  later".
-- **Scope:** only Phase 1, until its gate passes.
-- **Reference package:** the user applied the fixes from
-  `package-work/HANDOVER-bitnet-session-fixes.md` (Parts A and C; Part B as a
-  `bitnet_core.dart` entry file, not a separate package). The package stays
-  read-only for this project's agents (AGENTS.md §3).
+- **Phase 1** (`sites/phase-1-dart-foundations/`): M00–M09 and A1–A3
+  `reviewed` (user, 2026-12-14, no notes). Gate passed (retro
+  `feedback/retros/phase-1.md`, D-016). Matches package `0.4.0-beta.1` @
+  `b462203`. **Deferred** (D-016, still tagged `soon`): playground, cheat
+  sheet, level quiz, resources, capstone ("Fake LLM engine").
+- **Phase 2** (`sites/phase-2-flutter-plugins/`, accent `#2ec4b6`):
+  scaffolded (home, learn index, glossary with 12 terms, site-data). **M00
+  "Packages, plugins and FFI packages"** is `done (waiting for your review)`.
+  M01–M08 are `soon`. Phase time: 370 min of modules + capstone ~3 h ≈ 9 h
+  (L-001). Curriculum revised at the gate: `plugin_ffi` is deprecated in
+  Flutter 3.50.1 (use `package_ffi`, build hooks); the `plugin` template
+  generates Pigeon code behind a platform interface (affects M02/M03).
+- **Hub** `sites/index.html`: Phases 1 and 2 linked; 3–7 "coming later".
+- **Reference package:** `b462203` ("Release 0.4.0-beta.1: memory for long
+  chats"), clean working tree. Read-only (AGENTS.md §3).
 - **Preview:** `cd sites && python3 -m http.server 8000`, then
-  http://localhost:8000/ and /phase-1-dart-foundations/index.html.
+  http://localhost:8000/phase-2-flutter-plugins/learn/00-package-types.html.
+  (Session 07 left one running for the user's review; stop it when the
+  review is done: L-002.)
 - **Git:** remote `origin` (private GitHub), branch `main`. Local commits
   only; **nothing has been pushed** (no standing push permission).
 
 ## Next steps (in order)
 
-1. The user reviews M00–M09 and A1–A3 (the 0.4.0 changes are mostly in M00
-   `#whole-chat`, M06 `#flutter-flag` + the widget, A2 and A3). Record every
-   note in `feedback/NOTES.md` first (exact words), then fix. Set a module to
-   `reviewed` when it's approved.
-2. Side-topic questions become appendix entries (L-003).
-3. If the package moves again (check `git status` too, not only
-   `git log`: L-004): follow D-014/D-015 (mechanical quote check, claim
-   re-read, re-measure, update `SITE.packageCommit`). The quote-check and
-   headless-Chrome scripts are described in the session 06 log; rebuild
-   them in the scratchpad. If the user commits the 2026-12-12 changes
-   unchanged (same checksum), only `SITE.packageCommit` and the widget
-   header comments need the new hash.
-4. Build the site pages: playground (reuse the module widgets), cheat sheet,
-   level quiz, resources, then the capstone ("Fake LLM engine"). Remove each
-   key from `SITE.soon` when its page is built, and add the home page's
-   "Explore" tiles (model: `shared/sample-home.html`).
-5. Final QA for Phase 1, then the phase gate: retro, lessons, revised Phase 2
-   curriculum, and the user says go.
+1. The user reviews Phase 2 M00. Record every note in `feedback/NOTES.md`
+   first (exact words), then fix.
+2. Write Phase 2 **M01 pubspec.yaml for plugins** (curriculum entry revised).
+   Read `pubspec.yaml` and `example/pubspec.yaml` at `b462203`; run the
+   exercise (add linux/android to a generated plugin, `flutter pub get`) in
+   the scratchpad; pubspec-builder widget. Per the retro: add the widget to
+   `playground.html` and lines to `cheatsheet.html` as each module is done
+   (start both pages when M01 is done, with template-chooser too).
+3. Continue M02–M08 in order. M02: check in the generated plugin code which
+   channel class Pigeon uses before claiming it.
+4. Any time: Phase 1's deferred pages (D-016).
+5. At every session start: `git -C <package> status` and `log -1`; if it
+   moved, run `tools/quotecheck.py` on both sites (L-004, D-015).
 
 ## Open questions for the user
 
@@ -66,12 +55,13 @@ uncommitted "Memory for long chats"; N-008, D-015)._
 
 ## Open learner notes
 
-- None. N-008 is applied (D-015, L-004).
+- None.
 
 ## Known issues / things to verify while writing
 
 - **Testing recipe:** headless Chrome via a small Node CDP script
-  (`google-chrome` and Node 24 are present).
+  (`google-chrome` and Node 24 are present). Quotes: `python3
+  tools/quotecheck.py sites/<site> <package path> <rev>`.
   - Enable `Emulation.setFocusEmulationEnabled`, or clipboard/focus tests
     fail.
   - Convert computed colours through a 1×1 canvas before computing
@@ -86,6 +76,10 @@ uncommitted "Memory for long chats"; N-008, D-015)._
   `session_restore_real_test.dart`). Don't run builds in parallel when
   timings matter.
 - Never write `*/` inside a CSS comment (see `shared/README`).
+- Sidebar current-module number contrast measures 2.9:1 (light) in both
+  sites; pre-existing design (D-011), not changed. Ask before changing.
+- Flutter on this machine: 3.50.1 / Dart 3.14.0. Phase 2 facts were checked
+  against it (session 07 log lists the docs pages).
 - Running Wasm builds under Node needs `--experimental-wasm-exnref`.
 - Curriculum items marked "verify" in later phases must be checked when their
   module is written (llama.cpp CMake options, Android 16 KB page size,
@@ -95,7 +89,7 @@ uncommitted "Memory for long chats"; N-008, D-015)._
   `bn_prompt_slot` / `bn_slot_*`); Phase 7 cites `version: 0.3.0-beta.1`
   and the 0.3.0 release commit. Phase 6 M04 (KV cache) and M08 (chat
   templates) should use the 0.4.0 slots, snapshots and the trailing-space
-  story; Phase 2 M05 (storage) can use `ChatStore`.
+  story. (Phase 2's anchors were fixed at its gate, 2026-12-14.)
 - The package README says web "Requires COI headers", but
   `web/bitnet_worker.js` says a plain worker needs no COOP/COEP. Resolve in
   Phase 5 M06.
@@ -109,7 +103,7 @@ uncommitted "Memory for long chats"; N-008, D-015)._
   - the pubspec still depends on Flutter, so a standalone Dart SDK can't
     install the package (A3);
   - iOS xcframeworks aren't rebuilt for ABI v4 (`ios/WORK_LEFT.md`).
-  - **Bug (uncommitted code, 2026-12-12):** between-turns compaction
+  - **Bug (still in `b462203`):** between-turns compaction
     (`_maintain`) takes its budget from the session's `options`, not the
     turn's. With a 512-token context and default `maxNewTokens` 512 the
     budget is 0: every reply cuts the window to its last exchange, and

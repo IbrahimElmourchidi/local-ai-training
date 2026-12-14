@@ -1,6 +1,6 @@
 /* package-explorer — M00 "Try it": click a folder of bitnet_flutter_ai to see
    what it holds and which phase teaches it. Descriptions were written from the
-   package's files at 0.4.0-beta.1 @ 26ad440 + uncommitted changes of 2026-12-12. Not a simulation: a map. */
+   package's files at 0.4.0-beta.1 @ b462203, re-checked 2026-12-14. Not a simulation: a map. */
 Widgets.register("package-explorer", function (el) {
   var esc = Core.esc;
   var TREE = [

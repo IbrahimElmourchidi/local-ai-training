@@ -1,0 +1,26 @@
+/* Phase 2 — Flutter Plugin Development. Phase accent + phase-only styles.
+   Shared styles live in assets/core/core.css (copied from shared/; don't edit). */
+:root { --phase-accent: #2ec4b6; }
+
+/* code-steps widget (walkthroughs; copied from Phase 1) */
+.cs-wrap { display: grid; gap: .6rem; }
+.cs-code { margin: 0; }
+.cs-code[data-name]:not([data-name=""])::before { content: attr(data-name); display: block; font: .75rem var(--mono); color: var(--muted); margin-bottom: .4rem; overflow-wrap: anywhere; }
+.cs-out { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--code-bg); padding: .5rem .7rem; }
+.cs-out[hidden] { display: none; }
+.cs-out.cs-error { border-color: var(--bad); }
+.cs-out.cs-ok { border-color: var(--ok); }
+.cs-label { font: .75rem var(--mono); color: var(--muted); margin-bottom: .25rem; }
+.cs-text { margin: 0; padding: 0; background: none; border: 0; font: .84rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* template-chooser widget (M00) */
+.tc-set { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .8rem .7rem; margin: 0 0 .6rem; }
+.tc-set legend { font-size: .9rem; color: var(--muted); padding: 0 .3rem; }
+.tc-set label { display: block; margin: .35rem 0; font-size: .95rem; }
+.tc-presets { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .6rem; font-size: .9rem; }
+.tc-out p { margin: .35rem 0; font-family: var(--font); }
+.tc-answer { font-size: 1.1rem; font-weight: 700; color: var(--accent-ink); }
+.tc-cmd, .tc-tree { margin: .4rem 0; }
+.tc-cmd code, .tc-tree code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-label { font-size: .8rem; color: var(--muted); }
+.tc-warn { border-left: 3px solid var(--warn); padding-left: .6rem; }

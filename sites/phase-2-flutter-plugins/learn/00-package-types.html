@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages, plugins and FFI packages · Phase 2</title>
+<meta name="description" content="Dart packages, Flutter packages, plugins and FFI packages: which flutter create template to use, what each generates, and how Flutter registers plugins.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="00-package-types">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Packages, plugins and FFI packages</h1>
+      <p class="subtitle">Four kinds of package, which one to create, and what Flutter generates for each.</p>
+      <p data-module-meta><span>Prerequisites: Phase 1 (<a href="../../phase-1-dart-foundations/learn/08-api-design.html">Designing a package API</a>, <a href="../../phase-1-dart-foundations/learn/06-conditional-imports.html">conditional imports</a>)</span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Phase 1 was all Dart. <code>bitnet_flutter_ai</code> also ships Java, Swift, C and C++, and Flutter has to build that code into every app that uses the package. What gets built, and how, depends on the <em>kind</em> of package you create on day one. Pick the wrong template and you fight the tools for the rest of the project. This module shows the four kinds, the command for each, and how the package itself is put together.</p>
+    </section>
+
+    <h2 id="kinds">Four kinds of package</h2>
+    <p>Every <a class="term" href="../glossary.html#term-package">package</a> is a folder with a <code>pubspec.yaml</code>. What else is in the folder decides its kind:</p>
+    <table>
+      <thead><tr><th>Kind</th><th>Contains</th><th>Needs Flutter?</th><th>Create with</th></tr></thead>
+      <tbody>
+        <tr><td><a class="term" href="../glossary.html#term-dart-package">Dart package</a></td><td>Dart code only</td><td>No</td><td><code>dart create -t package</code></td></tr>
+        <tr><td>Flutter package</td><td>Dart code that uses Flutter (widgets, <code>package:flutter</code>)</td><td>Yes</td><td><code>flutter create --template=package</code></td></tr>
+        <tr><td><a class="term" href="../glossary.html#term-plugin">Plugin</a></td><td>Dart code + platform code (Kotlin/Java, Swift/Objective-C, C++ for desktop, JS for web), declared under <code>flutter: plugin:</code></td><td>Yes</td><td><code>flutter create --template=plugin</code></td></tr>
+        <tr><td><a class="term" href="../glossary.html#term-ffi-package">FFI package</a></td><td>Dart code + C code, compiled by a <a class="term" href="../glossary.html#term-build-hook">build hook</a> (<code>hook/build.dart</code>)</td><td>No</td><td><code>flutter create --template=package_ffi</code></td></tr>
+      </tbody>
+    </table>
+    <p>The Flutter docs call the FFI package "the recommended approach to build and bundle native code since Flutter 3.38". Before that, C code came in an <a class="term" href="../glossary.html#term-ffi-plugin">FFI plugin</a>: a plugin with <code>ffiPlugin: true</code> and hand-written build files for each platform. Its template still exists, but Flutter 3.50.1 lists it as deprecated:</p>
+<pre data-lang="text"><code>$ flutter create -h
+  …
+  [plugin_ffi]  (deprecated) Generate a shareable Flutter project containing an API in Dart
+                code with a platform-specific implementation through dart:ffi for Android, iOS,
+                Linux, macOS, Windows, or any combination of these. Use "package_ffi" instead.</code></pre>
+    <aside class="callout note"><span class="callout-title">Why still learn the old way?</span><p><code>bitnet_flutter_ai</code> uses it. Its Linux entry is <code>ffiPlugin: true</code>, and its Android and iOS libraries are built ahead of time with CMake and Xcode (Phase 4). Lots of published plugins work like this, so you need to read both styles.</p></aside>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: which template?</h2>
+      <p class="lead">Tick what your package needs, or pick an example. The answer follows the Flutter 3.50 docs; the file lists come from projects we generated with Flutter 3.50.1.</p>
+      <div data-widget="template-chooser"></div>
+    </section>
+
+    <h2 id="trees">What each template generates</h2>
+    <p>We ran each command with Flutter 3.50.1 (<code>--platforms=android,ios,linux</code> for the plugins). The trees are trimmed to the folders that matter.</p>
+    <div class="tabs" data-tabs data-label="What each template generates">
+      <div data-tab="plugin">
+<pre data-lang="text"><code>my_plugin/
+├── pubspec.yaml                        flutter: plugin: platforms: …
+├── lib/
+│   ├── my_plugin.dart                  the API apps call
+│   ├── my_plugin_platform_interface.dart
+│   ├── my_plugin_pigeon.dart           default implementation
+│   └── src/messages.g.dart             generated by Pigeon
+├── pigeon/messages.dart                the API description Pigeon reads
+├── android/src/main/kotlin/com/example/my_plugin/
+│   ├── MyPlugin.kt                     pluginClass
+│   └── Messages.g.kt                   generated by Pigeon
+├── ios/my_plugin/Sources/my_plugin/
+│   ├── MyPlugin.swift
+│   └── Messages.g.swift
+├── ios/my_plugin.podspec + ios/my_plugin/Package.swift
+├── linux/my_plugin.cc, messages.g.cc, CMakeLists.txt
+├── example/                            an app that uses the plugin
+└── test/</code></pre>
+        <p>New in recent Flutter: the template talks to Kotlin and Swift through <a class="term" href="../glossary.html#term-pigeon">Pigeon</a>-generated code and a platform interface. Modules 02–04 take these files apart.</p>
+      </div>
+      <div data-tab="package_ffi">
+<pre data-lang="text"><code>my_package_ffi/
+├── pubspec.yaml                        no flutter: section, no Flutter dependency
+├── hook/build.dart                     build hook: compiles src/ for the target
+├── src/
+│   ├── my_package_ffi.c
+│   └── my_package_ffi.h
+├── lib/
+│   ├── my_package_ffi.dart             the API (sum, sumAsync on a helper isolate)
+│   └── my_package_ffi_bindings_generated.dart   generated by ffigen
+├── ffigen.yaml
+├── example/                            a Flutter app (android, ios, linux, macos, windows, web)
+└── test/</code></pre>
+        <p>No <code>android/</code>, <code>ios/</code> or <code>linux/</code> folders: one hook builds the C code for every platform. The dependencies are <code>hooks</code>, <code>code_assets</code> and <code>native_toolchain_c</code>, not Flutter. Look at <code>sumAsync</code> in <code>lib/</code>: it runs the C call on a helper isolate with a request id, the pattern from Phase 1 module 03.</p>
+      </div>
+      <div data-tab="plugin_ffi (legacy)">
+<pre data-lang="text"><code>my_ffi_plugin/
+├── pubspec.yaml                        ffiPlugin: true for each platform
+├── src/
+│   ├── my_ffi_plugin.c
+│   ├── my_ffi_plugin.h
+│   └── CMakeLists.txt
+├── android/build.gradle                points Gradle at src/CMakeLists.txt
+├── ios/Classes/ + my_ffi_plugin.podspec
+├── linux/CMakeLists.txt
+├── lib/
+│   ├── my_ffi_plugin.dart
+│   └── my_ffi_plugin_bindings_generated.dart
+├── ffigen.yaml
+└── example/</code></pre>
+        <p>The same C code as <code>package_ffi</code>, but each platform's own build system compiles it: Gradle with CMake on Android, CocoaPods on iOS, CMake on Linux. That is the style <code>bitnet_flutter_ai</code> follows.</p>
+      </div>
+      <div data-tab="package">
+<pre data-lang="text"><code>my_package/                             flutter create --template=package
+├── pubspec.yaml                        depends on flutter
+├── lib/my_package.dart
+└── test/
+
+my_dart_package/                        dart create -t package
+├── pubspec.yaml                        no Flutter
+├── lib/my_dart_package.dart
+├── lib/src/
+├── example/my_dart_package_example.dart
+└── test/</code></pre>
+        <p>No platform folders at all. Flutter builds nothing extra for these.</p>
+      </div>
+    </div>
+
+    <h2 id="example">The <code>example/</code> app</h2>
+    <p>A plugin can't run on its own: it needs an app around it. The <code>plugin</code>, <code>plugin_ffi</code> and <code>package_ffi</code> templates generate one in <code>example/</code>, which depends on the plugin by path (<code>path: ../</code>). You run and test the plugin through it on a phone or desktop. Module 08 uses it as a test harness; module 01 explains path dependencies.</p>
+
+    <h2 id="registration">How Flutter registers plugins</h2>
+    <p>When an app is built, Flutter reads every plugin's <code>flutter: plugin: platforms:</code> section and writes a <a class="term" href="../glossary.html#term-plugin-registrant">plugin registrant</a> into the <strong>app</strong>, not into the plugins. At start-up the registrant creates each plugin's class and hands it to the engine. Nobody writes these files by hand; their first line says "Generated file. Do not edit."</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: from pubspec to registrant</h2>
+      <p class="lead">Follow <code>bitnet_flutter_ai</code> into its example app's generated files, platform by platform. All files are real, from the example app on disk.</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{&quot;file&quot;: &quot;pubspec.yaml (bitnet_flutter_ai)&quot;, &quot;lang&quot;: &quot;yaml&quot;, &quot;hl&quot;: &quot;5,6,8,10&quot;, &quot;code&quot;: &quot;flutter:\n  plugin:\n    platforms:\n      android:\n        package: org.utanium.bitnet_flutter_ai\n        pluginClass: BitnetFlutterAiPlugin\n      ios:\n        pluginClass: BitnetFlutterAiPlugin\n      linux:\n        ffiPlugin: true&quot;}'>It starts in the plugin's <code>pubspec.yaml</code>. For Android and iOS, the package names a class, <code>BitnetFlutterAiPlugin</code>. For Linux it only says <code>ffiPlugin: true</code>: there is no class, just a native library to bundle.</li>
+          <li data-state='{&quot;file&quot;: &quot;example/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java (trimmed)&quot;, &quot;lang&quot;: &quot;java&quot;, &quot;hl&quot;: &quot;5&quot;, &quot;code&quot;: &quot;public static void registerWith(@NonNull FlutterEngine flutterEngine) {\n  // … one try block per plugin: integration_test, jni, jni_flutter …\n  try {\n    flutterEngine.getPlugins().add(new org.utanium.bitnet_flutter_ai.BitnetFlutterAiPlugin());\n  } catch (Exception e) {\n    Log.e(TAG, \&quot;Error registering plugin bitnet_flutter_ai, org.utanium.bitnet_flutter_ai.BitnetFlutterAiPlugin\&quot;, e);\n  }\n}&quot;}'>When the example app is built for Android, Flutter writes <code>GeneratedPluginRegistrant.java</code> into the <em>app</em>. It creates one object per plugin and adds it to the engine, wrapped in <code>try</code> so one broken plugin doesn't stop the rest. The Java name is <code>package</code> + <code>pluginClass</code> from step 1.</li>
+          <li data-state='{&quot;file&quot;: &quot;example/ios/Runner/GeneratedPluginRegistrant.m (trimmed)&quot;, &quot;lang&quot;: &quot;objc&quot;, &quot;hl&quot;: &quot;3&quot;, &quot;code&quot;: &quot;+ (void)registerWithRegistry:(NSObject&lt;FlutterPluginRegistry&gt;*)registry {\n  [BitnetFlutterAiPlugin registerWithRegistrar:[registry registrarForPlugin:@\&quot;BitnetFlutterAiPlugin\&quot;]];\n  [IntegrationTestPlugin registerWithRegistrar:[registry registrarForPlugin:@\&quot;IntegrationTestPlugin\&quot;]];\n}&quot;}'>The iOS build gets the same thing in Objective-C. Each plugin's <code>registerWithRegistrar:</code> is called once at start-up.</li>
+          <li data-state='{&quot;file&quot;: &quot;example/linux/flutter/generated_plugin_registrant.cc&quot;, &quot;lang&quot;: &quot;cpp&quot;, &quot;code&quot;: &quot;//\n//  Generated file. Do not edit.\n//\n\n// clang-format off\n\n#include \&quot;generated_plugin_registrant.h\&quot;\n\n\nvoid fl_register_plugins(FlPluginRegistry* registry) {\n}&quot;}'>Linux: the registrant is <strong>empty</strong>. <code>ffiPlugin: true</code> has no class to register, so Flutter only builds and bundles the native library, and Dart opens it with <code>dart:ffi</code>. (The example app's other plugins have no Linux C++ class either.)</li>
+          <li data-state='{&quot;file&quot;: &quot;example/.dart_tool/flutter_build/dart_plugin_registrant.dart (trimmed)&quot;, &quot;lang&quot;: &quot;dart&quot;, &quot;hl&quot;: &quot;3&quot;, &quot;code&quot;: &quot;} else if (Platform.isLinux) {\n  try {\n    path_provider_linux.PathProviderLinux.registerWith();\n  } catch (err) {\n    print(\n      &#x27;`path_provider_linux` threw an error: $err. &#x27;\n      &#x27;The app may not function as expected until you remove this plugin from pubspec.yaml&#x27;\n    );\n  }\n&quot;}'>Some plugins are written in Dart for a platform (<code>dartPluginClass</code> instead of <code>pluginClass</code>). Flutter lists those in a Dart registrant and calls their <code>registerWith()</code> before <code>main</code> runs. Here <code>path_provider</code>, a dependency of the package, registers its Linux implementation.</li>
+        </ol>
+      </div>
+    </section>
+    <p>Generated registrants are usually <strong>not committed</strong>: the example app's <code>.gitignore</code> files list <code>GeneratedPluginRegistrant.java</code> and <code>Runner/GeneratedPluginRegistrant.*</code>, because <code>flutter</code> rewrites them on every build. The Linux pair (<code>generated_plugin_registrant.cc/.h</code>) is committed in this repository.</p>
+
+    <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: three ways to ship native code</h2>
+      <table>
+        <thead><tr><th></th><th>plugin</th><th>FFI plugin (legacy)</th><th>FFI package</th></tr></thead>
+        <tbody>
+          <tr><td>Native language</td><td>Kotlin/Java, Swift/Obj-C, C++ (desktop)</td><td>C/C++</td><td>C/C++ (or a downloaded library)</td></tr>
+          <tr><td>Dart reaches it through</td><td>Messages over a channel (modules 02, 03)</td><td><code>dart:ffi</code></td><td><code>dart:ffi</code></td></tr>
+          <tr><td>Who builds it</td><td>Gradle, Xcode/CocoaPods, CMake</td><td>Gradle + CMake, CocoaPods, CMake</td><td><code>hook/build.dart</code></td></tr>
+          <tr><td>Registered at start-up</td><td>Yes (<code>pluginClass</code>)</td><td>No (<code>ffiPlugin: true</code>)</td><td>No</td></tr>
+          <tr><td>Works in plain Dart (<code>dart test</code>, CLI)</td><td>No</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Template in Flutter 3.50</td><td><code>plugin</code></td><td><code>plugin_ffi</code> (deprecated)</td><td><code>package_ffi</code></td></tr>
+        </tbody>
+      </table>
+      <p>Choosing between channels and FFI is the subject of module 02. Building C code with CMake and hooks is Phase 4.</p>
+    </section>
+
+    <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p><code>bitnet_flutter_ai</code> is a plugin. Its pubspec names one class for Android and iOS and uses the FFI-plugin style for Linux:</p>
+<pre data-lang="yaml" data-file="pubspec.yaml" data-hl="6,8,10"><code>flutter:
+  plugin:
+    platforms:
+      android:
+        package: org.utanium.bitnet_flutter_ai
+        pluginClass: BitnetFlutterAiPlugin
+      ios:
+        pluginClass: BitnetFlutterAiPlugin
+      linux:
+        ffiPlugin: true</code></pre>
+      <p>And the class that gets registered on Android does nothing at all:</p>
+<pre data-lang="java" data-file="android/src/main/java/org/utanium/bitnet_flutter_ai/BitnetFlutterAiPlugin.java" data-hl="4-5,8-9,14"><code>/**
+ * Registration shell only.
+ *
+ * &lt;p&gt;This Android module exists to package the prebuilt native libraries
+ * (src/main/jniLibs). Everything else is reached from Dart directly: the
+ * inference engine through dart:ffi (bn_* C ABI), and device queries (memory,
+ * thermal status, power-save mode, no-backup storage) through JNIgen bindings
+ * — see lib/src/device/android/. There is no platform channel, so those calls
+ * also work from background isolates.
+ *
+ * &lt;p&gt;Written in Java so the module needs no Kotlin toolchain and builds the
+ * same under AGP 8 and AGP 9 (built-in Kotlin) host apps.
+ */
+public class BitnetFlutterAiPlugin implements FlutterPlugin {
+    @Override
+    public void onAttachedToEngine(@NonNull FlutterPluginBinding binding) {}
+
+    @Override
+    public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {}
+}</code></pre>
+<pre data-lang="swift" data-file="ios/bitnet_flutter_ai/Sources/bitnet_flutter_ai/BitnetFlutterAiPlugin.swift" data-hl="9-10"><code>/// Registration shell only.
+///
+/// This target exists to link the vendored xcframeworks (see Package.swift /
+/// the podspec). The inference engine is reached from Dart through dart:ffi,
+/// and device queries (physical memory, thermal state, Low Power Mode,
+/// backup exclusion) through Objective-C interop via package:objective_c —
+/// see lib/src/device/apple/. There is no platform channel, so those calls
+/// also work from background isolates.
+public class BitnetFlutterAiPlugin: NSObject, FlutterPlugin {
+    public static func register(with registrar: FlutterPluginRegistrar) {}
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The plugin classes have empty bodies. They exist so that Flutter treats the package as an Android/iOS plugin and builds its <code>android/</code> and <code>ios/</code> folders into the app. Those folders carry the prebuilt C libraries (<code>jniLibs</code>, xcframeworks).</li>
+        <li>All real work goes through <code>dart:ffi</code> (the C engine) or generated Dart bindings (JNIgen on Android, <code>package:objective_c</code> on iOS), which are Phase 3 topics. "No platform channel" means these calls also work from a background isolate.</li>
+        <li>Linux needs no class: <code>ffiPlugin: true</code> is enough, and its registrant is empty (walkthrough step 4).</li>
+        <li>The pubspec has no <code>web:</code> entry. The web version is chosen by conditional imports (Phase 1 module 06), and its JavaScript files are copied by the app developer (module 01 reads the pubspec comment on why).</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Creating a <code>plugin</code> just to call a C library.<span class="fix">Use <code>package_ffi</code>: no Kotlin, Swift or CMake files to maintain, and <code>dart test</code> works.</span></li>
+        <li>Starting a new project from <code>plugin_ffi</code> because an old tutorial says so.<span class="fix">It's deprecated in Flutter 3.50. Learn to read it (many plugins use it), but start new C-backed packages from <code>package_ffi</code>.</span></li>
+        <li>Using <code>flutter create --template=package</code> for code that never imports Flutter.<span class="fix">Use <code>dart create -t package</code>. A Flutter dependency stops command-line tools and servers from using your package.</span></li>
+        <li>Editing <code>GeneratedPluginRegistrant</code> or <code>dart_plugin_registrant.dart</code> by hand.<span class="fix">Change the plugin's <code>pubspec.yaml</code> instead; Flutter rewrites these files on the next build.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Generate a <code>plugin</code> and a <code>package_ffi</code> project side by side and compare them. Then prove that the FFI package's C code builds and runs without Flutter.</p>
+<pre data-lang="bash"><code>flutter create --template=plugin --platforms=android,ios,linux --org com.example my_plugin
+flutter create --template=package_ffi my_package_ffi
+find my_plugin my_package_ffi -maxdepth 2 -not -path '*/.*' -not -path '*/example/*' | sort</code></pre>
+      <ol>
+        <li>Which project has <code>android/</code> and <code>ios/</code> folders? Which has <code>hook/</code>?</li>
+        <li>Open both <code>pubspec.yaml</code> files. Which one has a <code>flutter:</code> section, and which one depends on Flutter?</li>
+        <li>In <code>my_package_ffi</code>, run <code>dart test</code>. What runs before the tests?</li>
+      </ol>
+      <details class="reveal"><summary>Hint</summary><p>Look for <code>plugin:</code> under <code>flutter:</code>, and for <code>sdk: flutter</code> under <code>dependencies:</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <ol>
+          <li><code>my_plugin</code> has <code>android/</code>, <code>ios/</code>, <code>linux/</code> and <code>pigeon/</code>. <code>my_package_ffi</code> has <code>hook/</code> and <code>src/</code> instead, with no platform folders.</li>
+          <li><code>my_plugin</code>: <code>flutter: plugin: platforms:</code> with <code>pluginClass: MyPlugin</code>, and a dependency on <code>flutter</code>. <code>my_package_ffi</code>: no <code>flutter:</code> section; its dependencies are <code>code_assets</code>, <code>hooks</code>, <code>logging</code> and <code>native_toolchain_c</code>.</li>
+          <li>The build hook. It compiled <code>src/my_package_ffi.c</code> into <code>libmy_package_ffi.so</code> (under <code>.dart_tool/hooks_runner/</code>), and then the tests called it:</li>
+        </ol>
+<pre data-lang="text"><code>$ dart test
+Running build hooks...
++2: All tests passed!</code></pre>
+        <p class="muted">Tested with Flutter 3.50.1 / Dart 3.14.0 on Linux, 2026-12-14. The <code>example/</code> folders are left out of the <code>find</code>; they are full apps.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{"questions":[
+ {"q":"You want to wrap a C image-compression library for Flutter apps, and also use it from a Dart command-line tool. Which template?",
+  "options":[
+   {"t":"<code>package_ffi</code>","ok":true,"why":"C code through <code>dart:ffi</code>, built by a hook, and no Flutter dependency, so the CLI can use it too."},
+   {"t":"<code>plugin</code>","why":"A plugin is for Kotlin/Swift code, and it depends on Flutter, so the CLI couldn't install it."},
+   {"t":"<code>plugin_ffi</code>","why":"It works in Flutter apps, but it's deprecated and depends on Flutter, so the CLI is out."}]},
+ {"q":"You need to read the battery level through Android's <code>BatteryManager</code> in Kotlin code you write. Which template?",
+  "options":[
+   {"t":"<code>package</code>","why":"A package has no platform folders, so there is nowhere to put Kotlin code."},
+   {"t":"<code>plugin</code>","ok":true,"why":"Kotlin code that runs in the app and is registered through <code>pluginClass</code>: that's a plugin."},
+   {"t":"<code>package_ffi</code>","why":"FFI is for C functions. <code>BatteryManager</code> is a Java/Kotlin API (Phase 3 shows JNIgen as another way in)."}]},
+ {"q":"What does <code>ffiPlugin: true</code> in a plugin's pubspec do?",
+  "options":[
+   {"t":"Registers a Dart class at start-up","why":"That's <code>dartPluginClass</code>. An FFI plugin has no class to register."},
+   {"t":"Tells Flutter to build and bundle the plugin's native code for that platform, without registering any class","ok":true,"why":"That's why the package's Linux registrant is empty: Dart opens the library itself with <code>dart:ffi</code>."},
+   {"t":"Turns on a build hook","why":"Build hooks come from <code>hook/build.dart</code>, which needs no pubspec key."}]},
+ {"q":"Where is <code>GeneratedPluginRegistrant.java</code> written?",
+  "options":[
+   {"t":"In each plugin's <code>android/</code> folder","why":"Plugins don't know which other plugins an app uses. The app does."},
+   {"t":"In the app (for a plugin, its <code>example/</code> app), regenerated on each build","ok":true,"why":"It lists every plugin of that app, which is why it's in the app's <code>.gitignore</code>."},
+   {"t":"In the Flutter SDK","why":"The SDK has the template that writes it; the file itself lives in each app."}]},
+ {"q":"<code>BitnetFlutterAiPlugin</code> has empty methods on Android and iOS. Why does the package need it at all?",
+  "options":[
+   {"t":"It handles the MethodChannel calls","why":"There is no platform channel in the package: its doc comment says so."},
+   {"t":"So Flutter builds the plugin's <code>android/</code> and <code>ios/</code> folders into the app, which carry the prebuilt native libraries","ok":true,"why":"\"This Android module exists to package the prebuilt native libraries (src/main/jniLibs).\" The Swift one links the xcframeworks."},
+   {"t":"Flutter apps crash without at least one plugin class","why":"Many packages have none (every Dart or FFI package)."}]},
+ {"q":"Which of these can <code>dart test</code> (no Flutter) run, native code included?",
+  "options":[
+   {"t":"A <code>package_ffi</code> project","ok":true,"why":"We ran it: \"Running build hooks...\" then \"+2: All tests passed!\"."},
+   {"t":"A <code>plugin</code> project","why":"It imports Flutter, so it needs <code>flutter test</code>, and the Kotlin/Swift side only runs inside an app."},
+   {"t":"A <code>plugin_ffi</code> project","why":"Its C code is built by Gradle, CocoaPods or CMake during an app build, not by <code>dart test</code>."}]}
+]}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Dart package, Flutter package, plugin, FFI package: the kind is decided by what's in the folder and in <code>pubspec.yaml</code>.</li>
+        <li>C code: <code>package_ffi</code> with a build hook (recommended since Flutter 3.38). Kotlin/Swift code: <code>plugin</code>.</li>
+        <li><code>plugin_ffi</code> / <code>ffiPlugin: true</code> is the deprecated older style, still used by many plugins, including <code>bitnet_flutter_ai</code> on Linux.</li>
+        <li>Flutter writes plugin registrants into the app on every build; <code>pluginClass</code> entries are registered, <code>ffiPlugin</code> entries are not.</li>
+        <li><code>bitnet_flutter_ai</code>'s plugin classes are empty shells that bundle prebuilt libraries; the real calls go through FFI and generated bindings.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+<script src="../assets/widgets/template-chooser.js"></script>
+</body>
+</html>

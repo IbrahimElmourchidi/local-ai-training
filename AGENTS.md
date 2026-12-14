@@ -48,9 +48,8 @@ llama.cpp, Android/iOS/Linux native builds and a WebAssembly web target.
 - Path: `/media/hema/work/Utanium/packages/bitnet_flutter_ai`
 - Snapshot the curricula were written against: version `0.3.0-beta.1`,
   commit `f18e6d7`. Each site's pages match the package **as it is on disk
-  now**, committed or not, recorded in its `SITE.packageCommit` (Phase 1:
-  `0.4.0-beta.1` @ `26ad440` + uncommitted changes of 2026-12-12, D-014,
-  D-015). Check `git status` in the package, not only `git log`.
+  now**, committed or not, recorded in its `SITE.packageCommit` (Phase 1 and
+  Phase 2: `0.4.0-beta.1` @ `b462203`, D-014, D-015). Check `git status` in the package, not only `git log`.
 - **Never modify anything in that folder.** Only read it.
 - When you quote its code in a lesson, read the file first, quote it exactly
   (trimmed with `// …` is fine), and give the package-relative path, e.g.

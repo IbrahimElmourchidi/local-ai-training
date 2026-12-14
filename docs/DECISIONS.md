@@ -197,3 +197,22 @@ package. When those changes are later committed unchanged, only
 **Consequences:** Every package update starts with `git status`, not only
 `git log`. Phase 1 matches `26ad440` + the uncommitted changes of
 2026-12-12.
+
+## D-016 — 2026-12-14 — Phase 2 starts with Phase 1's site pages deferred
+
+**Context:** The user reviewed Phase 1 (M00–M09, A1–A3) with no notes and
+asked to start Phase 2. The gate in `feedback/README.md` (notes, retro,
+lessons, revised curriculum, user's go) passes. But Phase 1's playground,
+cheat sheet, level quiz, resources and capstone pages are not built, and
+WORKFLOW §2 says to build Phase 1 completely first.
+**Decision:** Phase 2 starts now. The five Phase 1 pages are deferred, not
+dropped: they stay tagged `soon` everywhere (L-002) and are listed in the
+handover as open Phase 1 work. In Phase 2 each module's widget goes into the
+playground and its key lines into the cheat sheet when the module is done
+(retro §3), so this backlog doesn't repeat. The package moved to
+`b462203`, which commits the 2026-12-12 changes; the quote check found no
+change, so Phase 1's `SITE.packageCommit` is now `b462203 (0.4.0-beta.1)`.
+A rebuilt checksum didn't match the logged one exactly, so the quotes were
+re-checked rather than assumed (`tools/quotecheck.py`).
+**Consequences:** Two sites are in progress. Phase 1 modules are
+`reviewed`; its remaining pages can be built in any later session.

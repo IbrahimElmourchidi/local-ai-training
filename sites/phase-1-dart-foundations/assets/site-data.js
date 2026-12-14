@@ -11,7 +11,7 @@ window.SITE = {
   title: "Dart Foundations for Plugin Authors",
   accent: "#4fa3ff",
   packageVersion: "0.4.0-beta.1",
-  packageCommit: "26ad440 + uncommitted changes (2026-12-12)",
+  packageCommit: "b462203",
   soon: ["playground", "cheatsheet", "capstone", "resources", "level-quiz"],
   modules: [
     { n: 0, slug: "00-welcome", title: "Welcome & the map of the package", subtitle: "Tools, the layers of the package, and how to use this site", level: "beginner", minutes: 20 },

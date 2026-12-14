@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · Phase 2</title>
+<meta name="description" content="Every term used in Phase 2, A to Z.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<!-- Terms A–Z. Keep in step with SITE.glossary in assets/site-data.js
+     (same ids and definitions); new modules add their terms to both. -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/core/core.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-root="./" data-page="glossary">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">Glossary</h1>
+    <p class="lead">Every term used in Phase 2, A to Z. The list grows as modules are added.</p>
+    <dl class="glossary">
+      <dt id="term-build-hook">Build hook</dt>
+      <dd>A Dart script at hook/build.dart that the Dart and Flutter tools run when building, to compile or download a package&#x27;s native code (its native assets). Added in Dart 3.10.</dd>
+      <dt id="term-dart-package">Dart package</dt>
+      <dd>A package with only Dart code. If it imports Flutter it is a Flutter package and needs the Flutter SDK; otherwise any Dart program can use it.</dd>
+      <dt id="term-ffi">dart:ffi</dt>
+      <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
+      <dt id="term-example-app">Example app</dt>
+      <dd>The small Flutter app in a plugin&#x27;s example/ folder. It depends on the plugin by path, so you can run and test the plugin on a real device.</dd>
+      <dt id="term-ffi-package">FFI package</dt>
+      <dd>A package that calls C code through dart:ffi and builds or downloads that code with a build hook (hook/build.dart). Created with flutter create --template=package_ffi; works without Flutter.</dd>
+      <dt id="term-ffi-plugin">FFI plugin (legacy)</dt>
+      <dd>The older way to ship C code with a Flutter package: ffiPlugin: true in pubspec.yaml, and per-platform build files (CMakeLists.txt, podspec, Gradle) that compile it. Its template, plugin_ffi, is deprecated in favour of package_ffi.</dd>
+      <dt id="term-native-asset">Native asset</dt>
+      <dd>Machine code a package ships with it, such as a C library, produced by a build hook and bundled into the app by the tools.</dd>
+      <dt id="term-package">Package</dt>
+      <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
+      <dt id="term-pigeon">Pigeon</dt>
+      <dd>A code generator: you describe an API once in Dart, and it writes matching, type-safe channel code for Dart and each platform language.</dd>
+      <dt id="term-platform-channel">Platform channel</dt>
+      <dd>A named, asynchronous message line between Dart and the platform side of a plugin (Kotlin, Swift …). MethodChannel and EventChannel are platform channels.</dd>
+      <dt id="term-plugin">Plugin</dt>
+      <dd>A Flutter package that also contains platform-specific code (Kotlin or Java for Android, Swift or Objective-C for iOS, C++ for Linux …) next to its Dart code, declared under flutter: plugin: in pubspec.yaml.</dd>
+      <dt id="term-plugin-registrant">Plugin registrant</dt>
+      <dd>A file Flutter generates in the app (GeneratedPluginRegistrant on Android and iOS, generated_plugin_registrant.cc on Linux, dart_plugin_registrant.dart for Dart) that registers every plugin the app depends on at start-up.</dd>
+    </dl>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer></footer>
+
+<script src="assets/site-data.js"></script>
+<script src="assets/core/core.js"></script>
+</body>
+</html>
