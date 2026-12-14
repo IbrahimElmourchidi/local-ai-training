@@ -103,8 +103,15 @@
   var KEY_PROGRESS = "ltai:" + SITE.slug + ":progress";
   var KEY_NOTES = "ltai:" + SITE.slug + ":notes";
   var KEY_THEME = "ltai:theme";
+  // The offline reader app (reader_app/) adds a JavaScript channel named
+  // LtaiApp; in a normal browser it doesn't exist.
+  var NATIVE = window.LtaiApp && typeof window.LtaiApp.postMessage === "function" ? window.LtaiApp : null;
 
   function copyText(text) {
+    if (NATIVE) { // the reader app copies with the system clipboard
+      NATIVE.postMessage(JSON.stringify({ type: "copy", text: text }));
+      return Promise.resolve();
+    }
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
     }
@@ -1011,7 +1018,7 @@
       '<ul class="notes-list" aria-live="polite"></ul>' +
       "</div>" +
       '<div class="notes-foot">' +
-      '<div class="row"><button class="btn primary small" type="button" data-export>Copy for chat</button><button class="btn small" type="button" data-download>Download .md</button>' +
+      '<div class="row"><button class="btn primary small" type="button" data-export>Copy for chat</button><button class="btn small" type="button" data-download>' + (NATIVE ? "Share…" : "Download .md") + '</button>' +
       '<label><input type="checkbox" data-include-old> include exported</label></div>' +
       '<p class="hint" data-export-hint></p>' +
       "</div>";
@@ -1141,7 +1148,13 @@
       var md = toMarkdown(notes);
       var ids = {};
       notes.forEach(function (n) { ids[n.id] = 1; });
-      if (download) {
+      if (download && NATIVE) {
+        // Inside the offline reader app (reader_app/): a WebView can't save a
+        // Blob download, so the app opens the system share sheet instead.
+        NATIVE.postMessage(JSON.stringify({ type: "share", name: today() + "-" + SITE.slug + "-notes.md", text: md }));
+        markExported(ids);
+        toast("Sharing " + notes.length + " note" + (notes.length === 1 ? "" : "s") + ". Send them to yourself, then into feedback/inbox/.");
+      } else if (download) {
         var a = el("a", { href: URL.createObjectURL(new Blob([md], { type: "text/markdown" })), download: today() + "-" + SITE.slug + "-notes.md" });
         document.body.appendChild(a);
         a.click();
@@ -1152,7 +1165,7 @@
         copyText(md).then(function () {
           markExported(ids);
           toast("Copied " + notes.length + " note" + (notes.length === 1 ? "" : "s") + ". Paste them into chat.");
-        }, function () { toast("Couldn't copy. Use Download .md instead."); });
+        }, function () { toast("Couldn't copy. Use " + (NATIVE ? "Share…" : "Download .md") + " instead."); });
       }
     }
 
@@ -1213,9 +1226,24 @@
       selBtn.hidden = false;
       var left = Math.min(window.scrollX + r.right - selBtn.offsetWidth, window.scrollX + document.documentElement.clientWidth - selBtn.offsetWidth - 8);
       selBtn.style.left = Math.max(8, left) + "px";
-      selBtn.style.top = window.scrollY + r.bottom + 6 + "px";
+      // On touch screens the system's selection handles sit right under the
+      // text, so the button goes a little lower.
+      var gap = window.matchMedia && matchMedia("(pointer: coarse)").matches ? 30 : 6;
+      selBtn.style.top = window.scrollY + r.bottom + gap + "px";
     }
     document.addEventListener("mouseup", function (e) { if (e.target !== selBtn) setTimeout(onSelect, 0); });
+    // Touch selection (long-press, drag the handles) sends no mouseup: follow
+    // selectionchange instead, once the selection has settled. Hiding waits a
+    // moment so a tap on the button still reaches it.
+    var selTimer;
+    document.addEventListener("selectionchange", function () {
+      clearTimeout(selTimer);
+      selTimer = setTimeout(function () {
+        var s = window.getSelection();
+        if (s && !s.isCollapsed) onSelect();
+        else selBtn.hidden = true;
+      }, 350);
+    });
     document.addEventListener("keyup", function (e) { if (e.shiftKey || e.key === "Shift") onSelect(); });
     selBtn.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keep the selection
     selBtn.addEventListener("click", function () { if (pendingSel) open(pendingSel.text, pendingSel.node); });

@@ -19,6 +19,7 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 | N-007 | 2026-12-02 | learn/00-welcome.html#setup → appendix A1 | missing + idea | global | P2 | applied | L-003 |
 | N-008 | 2026-12-12 | package updates (process) | process | global | P1 | applied | L-004 |
 | N-009 | 2026-12-14 | Phase 2 (process) | process | local | P2 | applied | — |
+| N-010 | 2026-12-14 | all sites (reading on a tablet) | idea + process | global | P2 | applied | — |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -221,6 +222,26 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 - closed: 2026-12-14 (session 08)
 
 ---
+
+### N-010 — Read and take notes on a tablet, offline
+- date: 2026-12-14 · source: chat (session 09, after Phase 2 M01–M08)
+- where: all sites; how the learner reads (process)
+- user's words:
+  > thanks, now I want to be able to read and take notes on my tablet without internet. can you build to me a flutter app / android app and give me the apk? (use a subfolder in the project folder)
+- type: idea + process · scope: global · priority: P2
+- action: Built `reader_app/` (Flutter, Android): bundles `sites/` and shows
+  it in a WebView, offline (no INTERNET permission); notes kept in the
+  WebView's localStorage, also across app updates. Shared core: the "✎ Note"
+  button follows touch selection (selectionchange); in the app, Copy goes
+  through the system clipboard and "Download .md" becomes "Share…". Tested
+  on an Android 11 emulator (long-press → Note → panel, copy, share sheet,
+  reopen on last page, web links → browser). D-017. APK:
+  `reader_app/dist/localai-tutorials.apk` (rebuild: `tool/build_apk.sh`).
+- files: reader_app/**, shared/core.js (+ synced copies), AGENTS.md,
+  docs/DECISIONS.md
+- lesson: —
+- status: applied
+- closed: 2026-12-14 (session 09)
 
 <!-- Entry template — copy below this line for each note
 

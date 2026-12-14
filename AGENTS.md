@@ -40,6 +40,7 @@ llama.cpp, Android/iOS/Linux native builds and a WebAssembly web target.
 | `shared/` | Shared design system (CSS/JS core) — source of truth. |
 | `sites/phase-N-*/` | One self-contained static website per phase. |
 | `tools/` | Helper scripts (sync shared assets, link checker). |
+| `reader_app/` | Offline Android reader (Flutter WebView around `sites/`, D-017). Build: `reader_app/tool/build_apk.sh`. |
 | `logs/` | Session logs: `SESSION_LOG.md` index + `sessions/*.md`. |
 | `feedback/` | **Learner notes**: `inbox/`, `NOTES.md` register, `LESSONS.md` rules, `retros/`. Procedure in `feedback/README.md`. |
 

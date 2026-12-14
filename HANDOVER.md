@@ -1,7 +1,7 @@
 # HANDOVER — read this first, rewrite it last
 
-_Last updated: 2026-12-14, end of session 08 (Phase 2 M01–M08, playground,
-cheat sheet and glossary written; N-009)._
+_Last updated: 2026-12-14, end of session 09 (offline Android reader app,
+N-010; before that session 08: Phase 2 M01–M08)._
 
 ## Current state
 
@@ -17,6 +17,10 @@ cheat sheet and glossary written; N-009)._
   Widgets: template-chooser, pubspec-builder, channel-flow (stepper),
   code-steps (M03/M04 walkthroughs), storage-map, download-simulator,
   sha256-avalanche (real SHA-256 in JS, cross-checked with SubtleCrypto).
+- **Reader app** `reader_app/` (D-017): Flutter WebView around `sites/` for
+  offline reading and notes on Android. APK: `reader_app/dist/localai-tutorials.apk`
+  (not committed; rebuild with `reader_app/tool/build_apk.sh <flutter>` after
+  site changes, install over the old one: notes are kept; debug-key signed).
 - **Hub** `sites/index.html`: Phases 1 and 2 linked (Phase 2 "in progress"
   until its capstone and review); 3–7 "coming later".
 - **Reference package:** `b462203`, clean working tree (checked again at the
@@ -40,7 +44,10 @@ cheat sheet and glossary written; N-009)._
 3. Phase 2 gate: retro `feedback/retros/phase-2.md`, lessons folded, Phase 3
    curriculum revised (fix the stale ABI v2 anchors, see below), user says go.
 4. Any time: Phase 1's deferred pages (D-016).
-5. At every session start: `git -C <package> status` and `log -1`; if it
+5. After changing pages the learner reads on the tablet: rebuild the APK
+   (`reader_app/tool/build_apk.sh`) and tell the user to install it over the
+   old one.
+6. At every session start: `git -C <package> status` and `log -1`; if it
    moved, run `tools/quotecheck.py` on both sites (L-004, D-015).
 
 ## Open questions for the user

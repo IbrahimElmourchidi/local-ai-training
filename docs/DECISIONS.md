@@ -216,3 +216,23 @@ A rebuilt checksum didn't match the logged one exactly, so the quotes were
 re-checked rather than assumed (`tools/quotecheck.py`).
 **Consequences:** Two sites are in progress. Phase 1 modules are
 `reviewed`; its remaining pages can be built in any later session.
+
+## D-017 — 2026-12-14 — Offline Android reader app around the static sites
+
+**Context:** N-010: the learner wants to read and take notes on a tablet
+without internet, as an APK, in a subfolder of the project.
+**Decision:** `reader_app/` is a small Flutter app (Android only) that
+bundles `sites/` as Android assets (`tool/sync_sites.sh`, not committed) and
+shows them in a WebView at `file:///android_asset/sites/`. The sites stay
+the single source: plain static pages, unchanged rules (AGENTS §4.3); the
+app is only a wrapper. Notes and progress stay in the WebView's
+localStorage. The sites' notes panel uses one JavaScript channel, `LtaiApp`
+(`shared/core.js`, `NATIVE`): copy goes through the system clipboard (the
+WebView refused clipboard writes without focus) and "Download .md" becomes
+"Share…" (a WebView can't save a Blob). The "✎ Note" button now also
+follows `selectionchange`, so touch selection works in the app and in mobile
+browsers. The release APK has no INTERNET permission; web links open in the
+browser. It is signed with this machine's debug key (sideloading only).
+**Consequences:** After site changes, rebuild with `reader_app/tool/build_apk.sh`
+and install over the old app (notes are kept; same signing key needed).
+Uninstalling deletes the notes: export first. Not for Play Store as is.
