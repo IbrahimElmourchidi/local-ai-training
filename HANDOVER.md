@@ -29,8 +29,10 @@ N-010; before that session 08: Phase 2 M01–M08)._
   http://localhost:8000/phase-2-flutter-plugins/index.html. One is running
   for the user's review (PID in the session scratchpad); stop it when the
   review is done (L-002).
-- **Git:** remote `origin` (private GitHub), branch `main`. Local commits
-  only; **nothing has been pushed** (no standing push permission).
+- **Git:** branch `main`. Remotes: `origin` (Utanium org, private, never
+  pushed) and `personal` = https://github.com/IbrahimElmourchidi/local-ai-training
+  (**public**), pushed 2026-12-14 at the user's request. No standing push
+  permission: push only when asked in the session.
 
 ## Next steps (in order)
 

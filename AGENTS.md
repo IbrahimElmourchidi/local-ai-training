@@ -91,9 +91,10 @@ llama.cpp, Android/iOS/Linux native builds and a WebAssembly web target.
    true to the real thing (a "stream" demo must behave like a Dart stream).
 8. **No AI attribution** in commits, pages, footers or meta tags. The
    developer is the only author.
-9. **Git:** the folder is a git repo (remote `origin` =
-   github.com/Utanium-Programming-Corporation/localAI-tutorials, branch
-   `main`). Commit at the end of every session with a clear message (no AI
+9. **Git:** the folder is a git repo, branch `main`, with two remotes:
+   `origin` = github.com/Utanium-Programming-Corporation/localAI-tutorials
+   and `personal` = github.com/IbrahimElmourchidi/local-ai-training
+   (**public**; first published 2026-12-14 at the user's request). Commit at the end of every session with a clear message (no AI
    attribution, see rule 8). Push only if the user asked in this session or
    `HANDOVER.md` records a standing permission to push. Don't delete a
    module or a site without asking.

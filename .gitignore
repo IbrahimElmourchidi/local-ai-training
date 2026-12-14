@@ -21,3 +21,22 @@ __pycache__/
 
 # Design-lint hook cache (config.json is kept)
 .impeccable/hook.cache.json
+
+# Flutter / Android (reader_app and exercise projects)
+*.apk
+*.aab
+*.jks
+*.keystore
+key.properties
+local.properties
+.gradle/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Secrets and machine-local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Logs
+*.log
