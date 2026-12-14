@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground · Phase 2</title>
+<meta name="description" content="All Phase 2 simulators on one page: template chooser, pubspec builder, storage map, download simulator and SHA-256.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/core/core.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-root="./" data-page="playground">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">Playground</h1>
+    <p class="lead">Every simulator of Phase 2 on one page. Each is a simulation or a decision guide, labelled as such in its module; the SHA-256 one computes real digests.</p>
+    <p>Two more are guided walkthroughs that need the module text around them: <a href="learn/02-platform-channels.html#walkthrough">one channel call, there and back</a> (M02) and <a href="learn/04-federated.html#walkthrough">the federated battery plugin</a> (M04).</p>
+    <section class="card" data-kind="try" aria-labelledby="pg-template-chooser">
+      <h2 id="pg-template-chooser"><span class="card-icon" aria-hidden="true">&gt;_</span>Which template?</h2>
+      <p class="lead">Answer three questions and get the <code>flutter create</code> template to use. From <a href="learn/00-package-types.html#try">M00</a>.</p>
+      <div data-widget="template-chooser"></div>
+    </section>
+    <section class="card" data-kind="try" aria-labelledby="pg-pubspec-builder">
+      <h2 id="pg-pubspec-builder"><span class="card-icon" aria-hidden="true">&gt;_</span>Build the plugin section</h2>
+      <p class="lead">Pick platforms and how each is implemented; get the <code>flutter: plugin:</code> YAML. From <a href="learn/01-pubspec.html#try">M01</a>.</p>
+      <div data-widget="pubspec-builder"></div>
+    </section>
+    <section class="card" data-kind="try" aria-labelledby="pg-storage-map">
+      <h2 id="pg-storage-map"><span class="card-icon" aria-hidden="true">&gt;_</span>Where does it go?</h2>
+      <p class="lead">Platform × what you store → the folder, why, and what the package does. From <a href="learn/05-storage.html#try">M05</a>.</p>
+      <div data-widget="storage-map"></div>
+    </section>
+    <section class="card" data-kind="try" aria-labelledby="pg-download-simulator">
+      <h2 id="pg-download-simulator"><span class="card-icon" aria-hidden="true">&gt;_</span>Break the download</h2>
+      <p class="lead">Drop the connection, change the server, kill the app: watch the <code>.part</code> file and the requests. From <a href="learn/06-downloads.html#try">M06</a>.</p>
+      <div data-widget="download-simulator"></div>
+    </section>
+    <section class="card" data-kind="try" aria-labelledby="pg-sha256-avalanche">
+      <h2 id="pg-sha256-avalanche"><span class="card-icon" aria-hidden="true">&gt;_</span>Change one letter</h2>
+      <p class="lead">Real SHA-256 of two texts, with the changed bits counted. From <a href="learn/07-hashing.html#try">M07</a>.</p>
+      <div data-widget="sha256-avalanche"></div>
+    </section>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer></footer>
+
+<script src="assets/site-data.js"></script>
+<script src="assets/core/core.js"></script>
+<script src="assets/widgets/template-chooser.js"></script>
+<script src="assets/widgets/pubspec-builder.js"></script>
+<script src="assets/widgets/storage-map.js"></script>
+<script src="assets/widgets/download-simulator.js"></script>
+<script src="assets/widgets/sha256-avalanche.js"></script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform channels · Phase 2</title>
+<meta name="description" content="MethodChannel, EventChannel and the standard codec, which thread runs a handler, and why bitnet_flutter_ai uses FFI and generated bindings instead of channels.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="02-platform-channels">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Platform channels</h1>
+      <p class="subtitle">Messages between Dart and Kotlin or Swift, and why the package avoids them.</p>
+      <p data-module-meta><span>Prerequisites: <a href="01-pubspec.html">pubspec.yaml for plugins</a>, Phase 1 <a href="../../phase-1-dart-foundations/learn/03-isolates.html">Isolates</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Most Flutter plugins you've used (camera, battery, shared preferences) were built on platform channels. Knowing how they work explains a big design decision in <code>bitnet_flutter_ai</code>: it has <em>no</em> channels at all. To judge that choice, you need to know what a channel costs: what crosses, which threads it touches, and where it can't go.</p>
+    </section>
+
+    <h2 id="channels">What a platform channel is</h2>
+    <p>Kotlin and Swift run in a different world from Dart: a different language, different memory, often a different thread. A <a class="term" href="../glossary.html#term-platform-channel">platform channel</a> joins the two with <strong>messages</strong>. Both sides agree on a channel <em>name</em> (a string), and every message is encoded into bytes, passed across, and decoded on the other side. It's always asynchronous: Dart gets a <code>Future</code> or a <code>Stream</code>, never an immediate answer.</p>
+    <table>
+      <thead><tr><th>Channel</th><th>Shape</th><th>Dart API</th></tr></thead>
+      <tbody>
+        <tr><td><code>MethodChannel</code></td><td>Call a named method, get one result or error</td><td><code>invokeMethod&lt;T&gt;('name', args)</code> → <code>Future&lt;T?&gt;</code></td></tr>
+        <tr><td><code>EventChannel</code></td><td>The platform sends a stream of events</td><td><code>receiveBroadcastStream()</code> → <code>Stream</code></td></tr>
+        <tr><td><code>BasicMessageChannel</code></td><td>Plain messages both ways; Pigeon builds on it (module 03)</td><td><code>send(message)</code> → <code>Future</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="dart-side">The Dart side</h2>
+<pre data-lang="dart" data-file="battery_channel/lib/battery_channel.dart"><code>import 'package:flutter/services.dart';
+
+class BatteryChannel {
+  static const _channel = MethodChannel('battery_channel');
+
+  Future&lt;int&gt; getBatteryLevel() async {
+    final level = await _channel.invokeMethod&lt;int&gt;('getBatteryLevel');
+    return level!;
+  }
+}</code></pre>
+    <p>The type argument in <code>invokeMethod&lt;int&gt;</code> is only a cast: the compiler can't check that Kotlin really sends an <code>int</code>. A typo in <code>'getBatteryLevel'</code> isn't caught either. You find out at run time, with a <code>MissingPluginException</code> ("No implementation found for method …").</p>
+
+    <h2 id="host-side">The Kotlin side</h2>
+    <p>The plugin class (the <code>pluginClass</code> from module 01) creates the channel when Flutter attaches it to the engine, and handles calls:</p>
+<pre data-lang="kotlin" data-file="battery_channel/android/src/main/kotlin/com/example/battery_channel/BatteryChannelPlugin.kt" data-hl="7-8,12,18,20,23"><code>class BatteryChannelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+    private lateinit var channel: MethodChannel
+    private lateinit var context: Context
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        context = binding.applicationContext
+        channel = MethodChannel(binding.binaryMessenger, "battery_channel")
+        channel.setMethodCallHandler(this)
+    }
+
+    // Runs on the Android main (platform) thread.
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "getBatteryLevel" -&gt; {
+                val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                if (level in 0..100) {
+                    result.success(level)
+                } else {
+                    result.error("UNAVAILABLE", "Battery level not available.", null)
+                }
+            }
+            else -&gt; result.notImplemented()
+        }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel.setMethodCallHandler(null)
+    }
+}</code></pre>
+    <p>Three ways to answer: <code>result.success(value)</code>, <code>result.error(code, message, details)</code> (Dart gets a <code>PlatformException</code>) or <code>result.notImplemented()</code> (Dart gets a <code>MissingPluginException</code>).</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: one call, there and back</h2>
+      <p class="lead">Follow <code>getBatteryLevel()</code> through the channel. The bytes are the real output of Flutter's <code>StandardMethodCodec</code> (captured with <code>flutter test</code>, Flutter 3.50.1); the Kotlin is the exercise solution below.</p>
+      <div data-stepper="channel-flow">
+        <ol class="steps">
+          <li data-state='{&quot;at&quot;: &quot;dart&quot;, &quot;dart&quot;: &quot;final level = await _channel\n    .invokeMethod&lt;int&gt;(&#x27;getBatteryLevel&#x27;);&quot;, &quot;wire&quot;: &quot;&quot;, &quot;host&quot;: &quot;&quot;, &quot;note&quot;: &quot;Dart: a Future is created; nothing has been sent yet.&quot;}'>The button handler calls <code>getBatteryLevel()</code>. <code>invokeMethod</code> returns a <code>Future</code> at once; the UI keeps running while the message travels.</li>
+          <li data-state='{&quot;at&quot;: &quot;wire&quot;, &quot;dart&quot;: &quot;invokeMethod&lt;int&gt;(&#x27;getBatteryLevel&#x27;)&quot;, &quot;wire&quot;: &quot;07 0f 67 65 74 42 61 74 74 65 72 79 4c 65 76 65 6c 00\n\n07 = String, 0f = length 15,\n\&quot;getBatteryLevel\&quot;, 00 = null arguments&quot;, &quot;host&quot;: &quot;&quot;, &quot;note&quot;: &quot;Channel &#x27;battery_channel&#x27;: only bytes cross between Dart and the platform.&quot;}'>The <strong>codec</strong> turns the call into bytes: <code>07</code> = "a string follows", <code>0f</code> = 15 bytes long, then <code>getBatteryLevel</code> in UTF-8, then <code>00</code> = null (no arguments). These are the real bytes from <code>StandardMethodCodec</code>.</li>
+          <li data-state='{&quot;at&quot;: &quot;host&quot;, &quot;dart&quot;: &quot;(waiting for the Future)&quot;, &quot;wire&quot;: &quot;07 0f 67 65 74 42 61 74 74 65 72 79 4c 65 76 65 6c 00&quot;, &quot;host&quot;: &quot;override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {\n    when (call.method) {\n        \&quot;getBatteryLevel\&quot; -&gt; {\n            // ask BatteryManager …&quot;, &quot;note&quot;: &quot;Kotlin: the handler runs on the platform (main) thread unless you give the channel a TaskQueue.&quot;}'>The Android engine finds the handler registered for <code>battery_channel</code>, decodes the bytes into a <code>MethodCall</code>, and calls <code>onMethodCall</code> on the <strong>Android main thread</strong>.</li>
+          <li data-state='{&quot;at&quot;: &quot;wire&quot;, &quot;dart&quot;: &quot;(waiting for the Future)&quot;, &quot;wire&quot;: &quot;00 03 57 00 00 00\n\n00 = success, 03 = int32,\n57 00 00 00 = 87&quot;, &quot;host&quot;: &quot;result.success(level)   // 87&quot;, &quot;note&quot;: &quot;The reply travels back as bytes.&quot;}'><code>result.success(87)</code> encodes a <strong>success envelope</strong>: <code>00</code> = success, <code>03</code> = 32-bit int, <code>57 00 00 00</code> = 87 (little-endian).</li>
+          <li data-state='{&quot;at&quot;: &quot;dart&quot;, &quot;dart&quot;: &quot;final level = await …;   // 87\nsetState(() =&gt; _text = &#x27;Battery: 87%&#x27;);&quot;, &quot;wire&quot;: &quot;00 03 57 00 00 00&quot;, &quot;host&quot;: &quot;&quot;, &quot;note&quot;: &quot;Dart: Future completed with 87.&quot;}'>The Dart side decodes the envelope and completes the <code>Future</code> with <code>87</code>. Your <code>await</code> continues on the next turn of the event loop (Phase 1, module 01).</li>
+          <li data-state='{&quot;at&quot;: &quot;dart&quot;, &quot;dart&quot;: &quot;} on PlatformException catch (e) {\n  // e.code == &#x27;UNAVAILABLE&#x27;\n  // e.message == &#x27;Battery level not available.&#x27;\n}&quot;, &quot;wire&quot;: &quot;01 07 0b 55 4e 41 56 41 49 4c 41 42 4c 45 07 1c 42 61 74 74 65 72 79 20 6c 65 76 65 6c 20 6e 6f 74 20 61 76 61 69 6c 61 62 6c 65 2e 00&quot;, &quot;host&quot;: &quot;result.error(\&quot;UNAVAILABLE\&quot;,\n    \&quot;Battery level not available.\&quot;, null)&quot;, &quot;note&quot;: &quot;Errors cross the channel as data, too.&quot;}'>If Kotlin calls <code>result.error(…)</code> instead, the envelope starts with <code>01</code>, and Dart throws a <code>PlatformException</code> with <code>code</code> and <code>message</code>. If no handler is registered at all, the engine replies with nothing and Dart throws a <code>MissingPluginException</code>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="codec">What can cross: the standard codec</h2>
+    <p>Only values the codec knows can be sent. The Flutter source documents <code>StandardMessageCodec</code> like this:</p>
+    <table>
+      <thead><tr><th>Dart</th><th>Android (Java/Kotlin)</th><th>iOS</th></tr></thead>
+      <tbody>
+        <tr><td><code>null</code></td><td><code>null</code></td><td><code>nil</code></td></tr>
+        <tr><td><code>bool</code></td><td><code>java.lang.Boolean</code></td><td><code>NSNumber numberWithBool:</code></td></tr>
+        <tr><td><code>int</code></td><td><code>Integer</code> if it fits in 32 bits, else <code>Long</code></td><td><code>NSNumber numberWithInt:</code> / <code>numberWithLong:</code></td></tr>
+        <tr><td><code>double</code></td><td><code>java.lang.Double</code></td><td><code>NSNumber numberWithDouble:</code></td></tr>
+        <tr><td><code>String</code></td><td><code>java.lang.String</code></td><td><code>NSString</code></td></tr>
+        <tr><td><code>Uint8List</code>, <code>Int32List</code>, <code>Int64List</code>, <code>Float64List</code></td><td><code>byte[]</code>, <code>int[]</code>, <code>long[]</code>, <code>double[]</code></td><td><code>FlutterStandardTypedData</code></td></tr>
+        <tr><td><code>List</code></td><td><code>java.util.ArrayList</code></td><td><code>NSArray</code></td></tr>
+        <tr><td><code>Map</code></td><td><code>java.util.HashMap</code></td><td><code>NSDictionary</code></td></tr>
+      </tbody>
+    </table>
+    <p>Your own classes can't cross as they are: you turn them into maps and lists by hand, and back on the other side. That hand-written conversion is where channel bugs live, and it's what Pigeon generates for you (module 03).</p>
+
+    <h2 id="threads">Which thread runs the handler?</h2>
+    <p>The Android engine's documentation is explicit: "The handler is called on the platform thread (Android main thread) by default, or otherwise on the thread specified by the <code>BinaryMessenger.TaskQueue</code> provided to the associated <code>MethodChannel</code> when it was created." Two consequences:</p>
+    <ul>
+      <li>A slow handler (reading a big file, a long computation) blocks the Android main thread, the same thread that handles touches. Create the channel with <code>binding.binaryMessenger.makeBackgroundTaskQueue()</code> to run it elsewhere.</li>
+      <li>On the Dart side, channels belong to the root (UI) isolate. A worker isolate (Phase 1 module 03) has to call <code>BackgroundIsolateBinaryMessenger.ensureInitialized(token)</code>, with a token taken from the root isolate, before it can use one.</li>
+    </ul>
+
+    <h2 id="streams">Streaming with EventChannel</h2>
+    <p>For a stream of values (sensor readings, download progress), the platform side implements <code>EventChannel.StreamHandler</code>: <code>onListen(arguments, events)</code> starts sending with <code>events.success(value)</code>, and <code>onCancel(arguments)</code> stops. Dart listens with <code>EventChannel('name').receiveBroadcastStream()</code>. Every event is one more encode → hop → decode, which matters for the next section.</p>
+
+    <h2 id="why-not">Why <code>bitnet_flutter_ai</code> has no channels</h2>
+    <p>A language model produces text token by token, often dozens of tokens per second, from a C library. With channels, every token would be encoded, handed to the Android main thread, passed back to Dart's UI isolate and decoded, sharing those two busy threads with the rest of the app. And the package runs inference on a worker isolate, which a channel can't reach without extra setup. Instead:</p>
+    <ul>
+      <li>the engine is C, called with <code>dart:ffi</code> from a worker isolate: no codec, no thread hop (Phase 3);</li>
+      <li>device questions (RAM, thermal state, backup flags) use generated bindings: JNIgen on Android, <code>package:objective_c</code> on iOS. They are also plain function calls.</li>
+    </ul>
+    <p>The package's own device test says it in one line:</p>
+<pre data-lang="dart" data-file="example/integration_test/on_device_test.dart" data-hl="2-3"><code>  testWidgets('device queries work from a background isolate', (_) async {
+    // Impossible with the old MethodChannel; fine with direct interop.
+    final total = await Isolate.run(
+        () =&gt; DeviceInspector.instance.totalPhysicalRamBytes());
+    expect(total, greaterThan(512 &lt;&lt; 20));
+  });</code></pre>
+    <p>It's not only this package. <code>path_provider</code>, the Flutter team's own plugin, made the same move. The versions the example app uses say so in their changelogs. <code>path_provider_android</code> once "Switches the medium from MethodChannels to Pigeon", and in 2.3.0 "Changes internal implementation to use JNI"; and <code>path_provider_foundation</code> 2.6.0 "replaces Flutter-plugin-based implementation with direct FFI calls to Foundation".</p>
+
+        <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: three ways to reach native code</h2>
+      <table>
+        <thead><tr><th></th><th>Platform channel</th><th><code>dart:ffi</code> (C)</th><th>JNIgen / <code>objective_c</code></th></tr></thead>
+        <tbody>
+          <tr><td>Calls</td><td>Kotlin/Swift, by message</td><td>C functions, directly</td><td>Java/Kotlin or Objective-C APIs, directly</td></tr>
+          <tr><td>Sync or async</td><td>Always async</td><td>Synchronous call (blocks the calling isolate)</td><td>Synchronous call</td></tr>
+          <tr><td>Data</td><td>Copied through the codec</td><td>Pointers and native memory (Phase 3)</td><td>Generated wrapper objects</td></tr>
+          <tr><td>From a worker isolate</td><td>Needs <code>BackgroundIsolateBinaryMessenger</code></td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Type safety</td><td>None by hand; Pigeon generates it</td><td>From <code>ffigen</code> bindings</td><td>From generated bindings</td></tr>
+          <tr><td>Good for</td><td>Occasional calls to platform APIs; web</td><td>Heavy C/C++ libraries, hot loops</td><td>Platform APIs without channel overhead</td></tr>
+        </tbody>
+      </table>
+      <p>Phase 3 teaches FFI, JNIgen and Objective-C interop. Channels are still the simplest tool for a few calls a minute. And <code>dart:ffi</code> doesn't exist on the web at all (Phase 1 module 06), so a web version always needs another route (Phase 5).</p>
+    </section>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>Search the package for <code>MethodChannel</code> and you won't find one. Its Android plugin class says why:</p>
+<pre data-lang="java" data-file="android/src/main/java/org/utanium/bitnet_flutter_ai/BitnetFlutterAiPlugin.java" data-hl="5-6"><code> * &lt;p&gt;This Android module exists to package the prebuilt native libraries
+ * (src/main/jniLibs). Everything else is reached from Dart directly: the
+ * inference engine through dart:ffi (bn_* C ABI), and device queries (memory,
+ * thermal status, power-save mode, no-backup storage) through JNIgen bindings
+ * — see lib/src/device/android/. There is no platform channel, so those calls
+ * also work from background isolates.</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The plugin classes exist for registration and linking (module 00), not for messaging.</li>
+        <li>"So those calls also work from background isolates" is the deciding reason. The engine lives on a worker isolate, and channels are tied to the root isolate.</li>
+        <li>The cost of channels is per message. For a stream of tokens, that cost would be paid many times a second.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Doing slow work inside <code>onMethodCall</code>.<span class="fix">It runs on the Android main thread. Use a <code>TaskQueue</code> from <code>makeBackgroundTaskQueue()</code>, or move the work to a background thread and call <code>result</code> when done.</span></li>
+        <li>Different channel names on the two sides (<code>'battery'</code> vs <code>'battery_channel'</code>).<span class="fix">Nothing checks this: Dart gets a <code>MissingPluginException</code>. Keep the name in one constant per side, or let Pigeon generate both.</span></li>
+        <li>Calling <code>result</code> twice, or never.<span class="fix">Every call needs exactly one <code>success</code>, <code>error</code> or <code>notImplemented</code>; otherwise the Dart <code>Future</code> never completes.</span></li>
+        <li>Sending your own Kotlin objects.<span class="fix">Only codec types cross. Convert to maps and lists, or use Pigeon's generated classes.</span></li>
+        <li>Using a channel from a worker isolate without setup.<span class="fix">Call <code>BackgroundIsolateBinaryMessenger.ensureInitialized(token)</code> first, or use FFI/JNI, which need no setup.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Build a <code>getBatteryLevel</code> plugin for Android with a hand-written <code>MethodChannel</code>.</p>
+      <ol>
+        <li><code>flutter create --template=plugin --platforms=android --org com.example battery_channel</code></li>
+        <li>The template generated Pigeon files (module 03). Delete <code>pigeon/</code>, <code>lib/src/</code>, the platform-interface files and <code>Messages.g.kt</code>, and remove <code>pigeon</code> from <code>dev_dependencies</code>.</li>
+        <li>Write <code>lib/battery_channel.dart</code> and the Kotlin plugin class with the channel <code>battery_channel</code>.</li>
+        <li>Show the level in the example app, catching <code>PlatformException</code>. Build it with <code>flutter build apk --debug</code>, and run it on a phone or emulator.</li>
+      </ol>
+      <details class="reveal"><summary>Hint 1</summary><p><code>BatteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)</code> returns the percentage. You need a <code>Context</code>: <code>binding.applicationContext</code>.</p></details>
+      <details class="reveal"><summary>Hint 2</summary><p>Also catch <code>MissingPluginException</code> in the app: it's what you get on platforms where your plugin has no handler.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <p>The Dart and Kotlin files are the ones shown above. The example app's handler:</p>
+<pre data-lang="dart" data-file="battery_channel/example/lib/main.dart"><code>  Future&lt;void&gt; _read() async {
+    String text;
+    try {
+      text = 'Battery: ${await _battery.getBatteryLevel()}%';
+    } on PlatformException catch (e) {
+      text = 'Failed: ${e.code} ${e.message}';
+    } on MissingPluginException {
+      text = 'No handler for this platform';
+    }
+    if (!mounted) return;
+    setState(() =&gt; _text = text);
+  }</code></pre>
+<pre data-lang="text"><code>$ flutter build apk --debug
+Running Gradle task 'assembleDebug'...
+✓ Built build/app/outputs/flutter-apk/app-debug.apk</code></pre>
+        <p class="muted">Built with Flutter 3.50.1 on Linux, 2026-12-14 (<code>dart analyze</code>: no issues). We compiled it but didn't run it on a phone here, so the battery value itself isn't shown.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "On Android, which thread runs <code>onMethodCall<\/code> by default?",
+   "options": [
+    {
+     "t": "A background thread from a pool",
+     "why": "Only if you create the channel with a <code>TaskQueue<\/code>."
+    },
+    {
+     "t": "The platform (Android main) thread",
+     "ok": true,
+     "why": "The engine docs: \"The handler is called on the platform thread (Android main thread) by default\"."
+    },
+    {
+     "t": "The Dart UI isolate's thread",
+     "why": "Kotlin code never runs on a Dart isolate; the call crosses over as a message."
+    }
+   ]
+  },
+  {
+   "q": "What does Dart get when Kotlin calls <code>result.error(\"UNAVAILABLE\", …)<\/code>?",
+   "options": [
+    {
+     "t": "A <code>PlatformException<\/code> with <code>code == 'UNAVAILABLE'<\/code>",
+     "ok": true,
+     "why": "The error envelope (first byte <code>01<\/code>) is decoded into a <code>PlatformException<\/code>."
+    },
+    {
+     "t": "A <code>MissingPluginException<\/code>",
+     "why": "That's for a missing handler or <code>notImplemented()<\/code>."
+    },
+    {
+     "t": "<code>null<\/code>",
+     "why": "Errors are not turned into null; they're thrown at the <code>await<\/code>."
+    }
+   ]
+  },
+  {
+   "q": "You rename the method to <code>'getBattery'<\/code> in Kotlin but not in Dart. When do you find out?",
+   "options": [
+    {
+     "t": "At compile time",
+     "why": "Method names are just strings in a message; no compiler sees both sides."
+    },
+    {
+     "t": "At run time: <code>notImplemented()<\/code> runs and Dart throws <code>MissingPluginException<\/code>",
+     "ok": true,
+     "why": "That's why hand-written channels are fragile, and why Pigeon exists."
+    },
+    {
+     "t": "Never: the call returns null",
+     "why": "<code>invokeMethod<\/code> throws when the method isn't implemented."
+    }
+   ]
+  },
+  {
+   "q": "Why is streaming generated tokens over a channel worse than FFI on a worker isolate?",
+   "options": [
+    {
+     "t": "Channels can't send strings",
+     "why": "They can; <code>String<\/code> is a codec type."
+    },
+    {
+     "t": "Every token is encoded, hops to the platform thread and back to the UI isolate, and a worker isolate can't use channels without extra setup",
+     "ok": true,
+     "why": "Per-message cost on two busy threads, many times a second. FFI calls the C code directly from the worker."
+    },
+    {
+     "t": "FFI makes the model compute faster",
+     "why": "The model runs at the same speed; the cost is in getting each token to Dart."
+    }
+   ]
+  },
+  {
+   "q": "Which of these can a <code>StandardMessageCodec<\/code> message contain as is?",
+   "options": [
+    {
+     "t": "A <code>Map<\/code> of <code>String<\/code> to <code>List&lt;int&gt;<\/code>",
+     "ok": true,
+     "why": "Maps and lists of supported values are supported."
+    },
+    {
+     "t": "A <code>DateTime<\/code>",
+     "why": "Not a codec type. Send <code>millisecondsSinceEpoch<\/code> (an <code>int<\/code>) or an ISO string."
+    },
+    {
+     "t": "Your own <code>Battery<\/code> class",
+     "why": "Only the listed types. Convert it, or let Pigeon generate the classes."
+    }
+   ]
+  },
+  {
+   "q": "What did <code>path_provider_android<\/code> 2.3.0 change?",
+   "options": [
+    {
+     "t": "It moved to Pigeon",
+     "why": "That happened years earlier (\"Switches the medium from MethodChannels to Pigeon\"). 2.3.0 went further."
+    },
+    {
+     "t": "\"Changes internal implementation to use JNI\"",
+     "ok": true,
+     "why": "No channel any more: Dart calls Android's <code>Context<\/code> through JNI bindings, like <code>bitnet_flutter_ai<\/code>."
+    },
+    {
+     "t": "It dropped Android support",
+     "why": "It's the Android implementation of <code>path_provider<\/code>."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>A platform channel passes <strong>encoded messages</strong> between Dart and Kotlin/Swift, always asynchronously.</li>
+        <li><code>MethodChannel</code>: one call, one result. <code>EventChannel</code>: a stream. <code>BasicMessageChannel</code>: raw messages (used by Pigeon).</li>
+        <li>Only codec types cross: null, bool, numbers, strings, typed lists, lists and maps.</li>
+        <li>Handlers run on the platform main thread unless you use a <code>TaskQueue</code>; channels belong to the root isolate.</li>
+        <li>For hot paths and worker isolates, FFI and generated JNI/Objective-C bindings avoid channels. <code>bitnet_flutter_ai</code> and now <code>path_provider</code> do this.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/channel-flow.js"></script>
+</body>
+</html>

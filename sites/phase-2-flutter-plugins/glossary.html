@@ -24,30 +24,74 @@
     <h1 id="top">Glossary</h1>
     <p class="lead">Every term used in Phase 2, A to Z. The list grows as modules are added.</p>
     <dl class="glossary">
+      <dt id="term-app-support-dir">Application support directory</dt>
+      <dd>A private per-app folder for files the user doesn&#x27;t manage (getApplicationSupportDirectory). Kept across launches; backed up by default on Android and iOS.</dd>
+      <dt id="term-atomic-write">Atomic write</dt>
+      <dd>Saving a file so readers see either the old content or the new one, never half: write a temporary file, flush it, then rename it over the real name.</dd>
+      <dt id="term-auto-backup">Auto Backup</dt>
+      <dd>Android&#x27;s automatic backup of app data to the user&#x27;s Google Drive. It includes files from getFilesDir and getDir; it skips getCacheDir, getCodeCacheDir and getNoBackupFilesDir. Above 25 MB per app, the app&#x27;s data isn&#x27;t backed up.</dd>
+      <dt id="term-avalanche-effect">Avalanche effect</dt>
+      <dd>The property of a good hash function that changing one input bit flips about half of the output bits.</dd>
       <dt id="term-build-hook">Build hook</dt>
       <dd>A Dart script at hook/build.dart that the Dart and Flutter tools run when building, to compile or download a package&#x27;s native code (its native assets). Added in Dart 3.10.</dd>
+      <dt id="term-caret-constraint">Caret constraint</dt>
+      <dd>A version range written ^x.y.z: any later version that the author promises is compatible. ^1.3.0 means &gt;=1.3.0 &lt;2.0.0; for 0.x versions it is narrower: ^0.1.2 means &gt;=0.1.2 &lt;0.2.0.</dd>
       <dt id="term-dart-package">Dart package</dt>
       <dd>A package with only Dart code. If it imports Flutter it is a Flutter package and needs the Flutter SDK; otherwise any Dart program can use it.</dd>
       <dt id="term-ffi">dart:ffi</dt>
       <dd>The Dart library for calling C functions and using native memory from Dart. Available on native platforms (mobile, desktop, command line), not on the web.</dd>
+      <dt id="term-event-channel">EventChannel</dt>
+      <dd>A platform channel for a stream of events from the platform side to Dart, such as sensor readings. Dart receives them as a Stream.</dd>
       <dt id="term-example-app">Example app</dt>
       <dd>The small Flutter app in a plugin&#x27;s example/ folder. It depends on the plugin by path, so you can run and test the plugin on a real device.</dd>
+      <dt id="term-fake">Fake</dt>
+      <dd>A test stand-in that implements an interface with simple behaviour, such as a path provider that returns a temporary folder. flutter_test&#x27;s Fake class throws for every method you don&#x27;t override.</dd>
+      <dt id="term-federated-plugin">Federated plugin</dt>
+      <dd>A plugin split into several packages: the app-facing package, a platform interface package, and one implementation package per platform. The app-facing package lists its default implementations with default_package.</dd>
       <dt id="term-ffi-package">FFI package</dt>
       <dd>A package that calls C code through dart:ffi and builds or downloads that code with a build hook (hook/build.dart). Created with flutter create --template=package_ffi; works without Flutter.</dd>
       <dt id="term-ffi-plugin">FFI plugin (legacy)</dt>
       <dd>The older way to ship C code with a Flutter package: ffiPlugin: true in pubspec.yaml, and per-platform build files (CMakeLists.txt, podspec, Gradle) that compile it. Its template, plugin_ffi, is deprecated in favour of package_ffi.</dd>
+      <dt id="term-integration-test">Integration test</dt>
+      <dd>A test that runs inside the real app on a device or desktop, with real plugins and native code. Lives in example/integration_test/ and needs the integration_test package.</dd>
+      <dt id="term-method-channel">MethodChannel</dt>
+      <dd>A platform channel for calls: Dart sends a method name and arguments, the platform side answers with one result or an error. Calls are asynchronous and the values are encoded by a codec.</dd>
+      <dt id="term-missing-plugin">MissingPluginException</dt>
+      <dd>The error a MethodChannel call gets when nothing handles that channel on the other side: the plugin is not registered (for example in a unit test) or not implemented on this platform.</dd>
+      <dt id="term-mock-client">MockClient</dt>
+      <dd>An http.Client from package:http/testing.dart that answers each request with a function you write, so tests run without a network or server.</dd>
       <dt id="term-native-asset">Native asset</dt>
       <dd>Machine code a package ships with it, such as a C library, produced by a build hook and bundled into the app by the tools.</dd>
       <dt id="term-package">Package</dt>
       <dd>A folder of Dart code with a pubspec.yaml file. Apps and other packages depend on it and import its lib/ files.</dd>
+      <dt id="term-part-file">.part file</dt>
+      <dd>The temporary name a download is written to (model.gguf.part). It&#x27;s renamed to the real name only when every byte has arrived, so a file with the real name is always complete.</dd>
+      <dt id="term-path-dependency">Path dependency</dt>
+      <dd>A dependency on a package in a local folder (path: ../). Handy for an example app or a federated plugin under development; a package that has one can&#x27;t be published.</dd>
+      <dt id="term-path-provider">path_provider</dt>
+      <dd>The federated plugin that returns the app&#x27;s standard folders on each platform: application support, documents, cache and temporary.</dd>
       <dt id="term-pigeon">Pigeon</dt>
       <dd>A code generator: you describe an API once in Dart, and it writes matching, type-safe channel code for Dart and each platform language.</dd>
+      <dt id="term-pinned-hash">Pinned hash</dt>
+      <dd>The expected digest of a file, written into the app&#x27;s code, so a download can be checked against a value the server can&#x27;t change.</dd>
       <dt id="term-platform-channel">Platform channel</dt>
       <dd>A named, asynchronous message line between Dart and the platform side of a plugin (Kotlin, Swift …). MethodChannel and EventChannel are platform channels.</dd>
+      <dt id="term-platform-interface">Platform interface</dt>
+      <dd>The abstract class that every implementation of a federated plugin extends, with a static instance that the app-facing package calls. plugin_platform_interface&#x27;s token check makes implementations use extends, not implements.</dd>
       <dt id="term-plugin">Plugin</dt>
       <dd>A Flutter package that also contains platform-specific code (Kotlin or Java for Android, Swift or Objective-C for iOS, C++ for Linux …) next to its Dart code, declared under flutter: plugin: in pubspec.yaml.</dd>
       <dt id="term-plugin-registrant">Plugin registrant</dt>
       <dd>A file Flutter generates in the app (GeneratedPluginRegistrant on Android and iOS, generated_plugin_registrant.cc on Linux, dart_plugin_registrant.dart for Dart) that registers every plugin the app depends on at start-up.</dd>
+      <dt id="term-pubspec-lock">pubspec.lock</dt>
+      <dd>The file pub writes with the exact version of every dependency it chose. Commit it for apps (everyone builds the same thing); don&#x27;t commit it for a regular package (apps choose the versions).</dd>
+      <dt id="term-range-request">Range request</dt>
+      <dd>An HTTP request with a Range header (bytes=600000-) asking for part of a file. The server answers 206 Partial Content with a Content-Range header, 416 if the range is past the end, or 200 with the whole file if it ignores ranges.</dd>
+      <dt id="term-sha256">SHA-256</dt>
+      <dd>A hash function that turns any data into a 32-byte digest (64 hex digits). The same data always gives the same digest; any change gives a completely different one.</dd>
+      <dt id="term-single-flight">Single flight</dt>
+      <dd>Making concurrent calls for the same work share one running operation (one Future) instead of starting it twice.</dd>
+      <dt id="term-codec">StandardMessageCodec</dt>
+      <dd>The default encoding of platform channel messages: null, bool, numbers, String, typed data lists, List and Map of these. Anything else must be converted first.</dd>
     </dl>
   </main>
 

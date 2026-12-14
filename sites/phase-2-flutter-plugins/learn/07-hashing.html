@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrity: hashing with SHA-256 · Phase 2</title>
+<meta name="description" content="SHA-256 digests and the avalanche effect, package:crypto, hashing a large file as a stream in a background isolate, pinned digests, verification stamps and mismatch handling.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="07-hashing">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Integrity: hashing with SHA-256</h1>
+      <p class="subtitle">Prove the 1.19 GB file is exactly the right one, without freezing the app.</p>
+      <p data-module-meta><span>Prerequisites: <a href="06-downloads.html">Downloading a big model</a>; Phase 1 <a href="../../phase-1-dart-foundations/learn/03-isolates.html">isolates</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>A download that finished isn't the same as a download that's right. A proxy, a full disk or a bad server can leave a file of the correct size with wrong bytes, and llama.cpp would load it and produce garbage or crash. One SHA-256 comparison rules all of that out. Done naively, it also freezes the app for seconds at every start, so this module does it the way the package does.</p>
+    </section>
+
+    <h2 id="what">What a SHA-256 hash is</h2>
+    <p>A <strong>hash function</strong> turns any amount of data into a short, fixed-size value, its <strong>digest</strong>. SHA-256 always produces 256 bits (32 bytes, written as 64 hex digits). Three properties make it useful for checking downloads:</p>
+    <ul>
+      <li><strong>Same input, same digest.</strong> Everyone who hashes the same bytes gets the same 64 digits, on any device.</li>
+      <li><strong>Any change, a completely different digest.</strong> Change one bit, and about half of the 256 output bits flip (the <em>avalanche effect</em>). A file with one wrong byte doesn't get a "nearly right" digest.</li>
+      <li><strong>No known way to forge one.</strong> Nobody can make a different file with a given SHA-256 digest. So a matching digest also shows the file wasn't swapped, not only that it wasn't damaged.</li>
+    </ul>
+    <p>The check therefore works like this: the app ships the expected digest <em>in its code</em> (the model is "pinned"), downloads the file, hashes it, and compares. If the digests differ, the file is wrong, and it's deleted.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: change one letter</h2>
+      <p class="lead">Real SHA-256, computed in your browser. Type in either box and count how many bits of the digest change.</p>
+      <div data-widget="sha256-avalanche"></div>
+    </section>
+
+    <h2 id="crypto">SHA-256 in Dart: <code>package:crypto</code></h2>
+    <p>The Dart team's <code>crypto</code> package (version 3.0.8 here) has <code>sha256</code>. For data that's already in memory, use <code>convert</code>:</p>
+<pre data-lang="dart"><code>import 'dart:convert';
+import 'package:crypto/crypto.dart';
+
+final digest = sha256.convert(utf8.encode('hello'));
+print(digest); // 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824</code></pre>
+    <p>For a file, never read 1.19 GB into memory first. <code>sha256</code> is also a stream transformer: <code>bind</code> it to the file's byte stream, and it consumes the file piece by piece and emits one <code>Digest</code> at the end. Memory use stays at one piece:</p>
+<pre data-lang="dart"><code>final digest = await sha256.bind(File(path).openRead()).first;</code></pre>
+
+    <h2 id="isolate">Hash in a background isolate</h2>
+    <p>Hashing is pure CPU work in Dart code. We timed the function above on the real model on this course's Linux laptop (AMD Ryzen 7 5700U): <strong>12.8 seconds</strong> for 1,187,801,280 bytes, and the digest matched the package's pinned value. On the UI isolate, those 12.8 seconds would be a frozen app: no frames, no progress bar. <code>Isolate.run</code> (Phase 1, <a href="../../phase-1-dart-foundations/learn/03-isolates.html">module 03</a>) moves the work to a short-lived isolate and gives back the result as a <code>Future</code>.</p>
+    <p>One detail from Phase 1 matters here: the closure passed to <code>Isolate.run</code> is copied to the new isolate together with everything it captures. Capture a <code>String</code> path, not a <code>File</code> or anything bigger.</p>
+
+    <h2 id="stamp">Don't hash 1.19 GB at every launch</h2>
+    <p>If the app hashed the model on every start, every start would cost seconds of CPU and battery. The package hashes once, then writes a small <strong>stamp</strong> file next to the model: the expected digest, the file's size and its modification time. At the next start, if the stamp still matches what's on disk, the file is trusted without reading it. If the file was replaced or touched, its size or time changes, the stamp no longer matches, and the file is hashed again.</p>
+
+    <h2 id="mismatch">When the digest doesn't match</h2>
+    <p>A mismatch means a damaged download, a wrong file on the server, or a file changed on the device. Never load such a file. Delete it, so the next call downloads it again, and throw an exception that carries both digests, which makes bug reports useful.</p>
+    <p>On the web there's no <code>dart:io</code> and no isolates of this kind; browsers have <code>crypto.subtle.digest("SHA-256", data)</code>, available only in secure contexts (such as HTTPS or <code>localhost</code>). The widget above uses it as a cross-check when your browser offers it. Phase 5 covers the web side.</p>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The pinned digest of the default model:</p>
+<pre data-lang="dart" data-file="lib/src/model/bitnet_model_info.dart" data-hl="4-5"><code>    ggufFileName: 'ggml-model-i2_s.gguf',
+    ggufSizeBytes: 1187801280,
+    // Pinned SHA-256 of the official upload (see CHANGELOG).
+    ggufSha256:
+        '4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162',</code></pre>
+      <p>Verification, in a background isolate:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="10-11,19"><code>  /// Returns whether the file matches [expectedHex], plus the actual digest.
+  /// Deletes the file on mismatch.
+  ///
+  /// The hash runs on a short-lived background isolate: SHA-256 over a
+  /// multi-gigabyte file is pure Dart CPU work, and on the calling isolate it
+  /// blocks whatever runs there — for the default engine, the UI thread.
+  static Future&lt;(bool, String)&gt; _verifySha256(File file, String expectedHex) async {
+    // Bind the path to a local so the isolate closure captures only a String —
+    // a File instance is not guaranteed to be sendable.
+    final path = file.path;
+    final actual = await Isolate.run(() =&gt; _hashFile(path));
+    if (actual == expectedHex) return (true, actual);
+    await _deleteIfExists(file);
+    return (false, actual);
+  }
+
+  /// Streams the file at [path] through SHA-256 and returns the hex digest.
+  static Future&lt;String&gt; _hashFile(String path) async {
+    final digest = await sha256.bind(File(path).openRead()).first;
+    return digest.toString();
+  }</code></pre>
+      <p>The stamp, and how <code>_ensureModel</code> uses it before hashing:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="7"><code>  // Records which exact bytes passed verification, so a later load can trust
+  // the file without re-reading it. Keyed on the expected hash plus the file's
+  // observed length and modification time: any of the three changing means the
+  // file on disk is no longer the one that was verified, and we re-hash.
+  // …
+  static String _stampContent(String hex, int size, DateTime modified) =&gt;
+      '$hex\n$size\n${modified.millisecondsSinceEpoch}\n';</code></pre>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="4,7,9"><code>      // Skip re-hashing when this exact file already passed. Hashing a 1.1 GB
+      // GGUF costs seconds of CPU on every single load otherwise, and it used
+      // to run on the calling isolate — i.e. jank on the UI thread at startup.
+      if (await _isStampValid(stampFile, modelFile, model.ggufSha256)) {
+        return modelFile.path;
+      }
+      final (valid, _) = await _verifySha256(modelFile, model.ggufSha256);
+      if (valid) {
+        await _writeStamp(stampFile, modelFile, model.ggufSha256);
+        return modelFile.path;
+      }</code></pre>
+      <p>And the message of the exception thrown after a failed check:</p>
+<pre data-lang="dart" data-file="lib/src/exceptions/bitnet_exception.dart"><code>          'Model file SHA-256 mismatch. '
+          'Expected: $expectedHash. Got: $actualHash. '
+          'The file has been deleted and will be re-downloaded on the next call.',</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>_hashFile</code> is a <code>static</code> function that takes a <code>String</code>, and the closure captures only <code>path</code>, exactly the rule above.</li>
+        <li>The returned record <code>(bool, String)</code> (Phase 1, module 04) gives the caller both the answer and the actual digest for the error message.</li>
+        <li>The comment on the fast path tells the history: hashing "used to run on the calling isolate — i.e. jank on the UI thread at startup". The stamp and the isolate were the two fixes.</li>
+        <li>A stamp that can't be read isn't an error; the code falls back to hashing, "which is always authoritative".</li>
+        <li>A model whose <code>ggufSha256</code> starts with <code>PLACEHOLDER</code> is not verified (<code>hasPinnedHash</code> is false), and the cache logs a warning. Real models always ship a pinned digest.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Reading the whole file with <code>readAsBytes</code> to hash it.<span class="fix"><code>sha256.bind(file.openRead()).first</code> streams it.</span></li>
+        <li>Hashing on the UI isolate.<span class="fix"><code>Isolate.run</code>; capture only a path.</span></li>
+        <li>Downloading the expected digest from the same server as the file.<span class="fix">Pin it in your code (or another trusted place). A server that serves a bad file could serve a matching digest too.</span></li>
+        <li>Hashing the model at every app start.<span class="fix">Keep a stamp of digest, size and modification time; re-hash only when it changes.</span></li>
+        <li>Keeping the file after a mismatch.<span class="fix">Delete it and throw an error with both digests.</span></li>
+        <li>Comparing digests with different letter case.<span class="fix"><code>Digest.toString()</code> gives lowercase hex; store your pinned value in lowercase too.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>In a plain Dart package with <code>crypto</code>: print the SHA-256 of <code>"hello"</code> and of <code>"hellp"</code>, then write <code>hashFile(String path)</code> that hashes a file in a background isolate without loading it into memory. Test it on a 50 MB file and compare with <code>sha256sum</code> (Linux, or <code>shasum -a 256</code> on macOS).</p>
+      <details class="reveal"><summary>Hint</summary><p><code>Isolate.run(() async =&gt; …)</code> can run an <code>async</code> function; it waits for its <code>Future</code>. <code>Digest.toString()</code> gives the hex text.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="dl/bin/hash.dart"><code>import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:crypto/crypto.dart';
+
+/// Streams the file through SHA-256 in chunks, on a background isolate.
+Future&lt;String&gt; hashFile(String path) =&gt;
+    Isolate.run(() async =&gt; (await sha256.bind(File(path).openRead()).first).toString());
+
+Future&lt;void&gt; main() async {
+  print(sha256.convert(utf8.encode('hello')));
+  print(sha256.convert(utf8.encode('hellp')));
+
+  final file = File('${Directory.systemTemp.path}/hash_demo.bin');
+  await file.writeAsBytes(List&lt;int&gt;.generate(50 &lt;&lt; 20, (i) =&gt; i % 256)); // 50 MB
+  final sw = Stopwatch()..start();
+  final hex = await hashFile(file.path);
+  print('$hex (${sw.elapsedMilliseconds} ms, 50 MB)');
+  print(file.path);
+}</code></pre>
+<pre data-lang="text"><code>2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+fdd7585e08c4e2afd71dcabdb4636c89d557a3f42db9e2040c8bbd1708aa4ce7
+624bbe3f61588f97cfaad1af50360bb8c5fc94774d3c15dbf471dcd42b9bea8e (588 ms, 50 MB)
+/tmp/hash_demo.bin</code></pre>
+<pre data-lang="text"><code>$ sha256sum /tmp/hash_demo.bin
+624bbe3f61588f97cfaad1af50360bb8c5fc94774d3c15dbf471dcd42b9bea8e  /tmp/hash_demo.bin</code></pre>
+        <p>One letter changed, and the two digests share nothing visible. The file digest from Dart and from <code>sha256sum</code> are the same. Bonus: run <code>hashFile</code> on a real model file and compare it with the package's pinned value. For <code>ggml-model-i2_s.gguf</code> it printed <code>4221b252…2c2162</code> after 12,818 ms here.</p>
+        <p class="muted">Tested with Dart 3.14.0 and crypto 3.0.8 on Linux; <code>dart analyze</code>: no issues.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "One byte in the middle of a 1.19 GB download is wrong. What happens to its SHA-256 digest?",
+   "options": [
+    {
+     "t": "It differs from the right digest in one or two hex digits",
+     "why": "There is no \"almost the same\": about half of the 256 bits flip (avalanche effect)."
+    },
+    {
+     "t": "It looks completely different from the right digest",
+     "ok": true,
+     "why": "That's what makes the comparison reliable: any change gives a different digest."
+    },
+    {
+     "t": "It stays the same, because only one byte changed",
+     "why": "Then hashes would be useless for checking downloads."
+    }
+   ]
+  },
+  {
+   "q": "Why does the package hash the file with <code>sha256.bind(File(path).openRead())<\/code> and not <code>sha256.convert(await file.readAsBytes())<\/code>?",
+   "options": [
+    {
+     "t": "<code>bind<\/code> gives a different digest",
+     "why": "Both give the same digest for the same bytes."
+    },
+    {
+     "t": "<code>bind<\/code> streams the file, so memory stays at one piece instead of 1.19 GB",
+     "ok": true,
+     "why": "<code>readAsBytes<\/code> would load the whole model into RAM first."
+    },
+    {
+     "t": "<code>convert<\/code> doesn't exist",
+     "why": "It exists; it's right for small data already in memory."
+    }
+   ]
+  },
+  {
+   "q": "Why does <code>_verifySha256<\/code> pass <code>file.path<\/code> to the isolate and not <code>file<\/code>?",
+   "options": [
+    {
+     "t": "A <code>File<\/code> object is not guaranteed to be sendable to another isolate; a <code>String<\/code> is",
+     "ok": true,
+     "why": "The comment says it: \"a File instance is not guaranteed to be sendable\"."
+    },
+    {
+     "t": "Strings are faster to hash",
+     "why": "The path isn't hashed; the file's bytes are."
+    },
+    {
+     "t": "Isolates can't open files",
+     "why": "<code>_hashFile<\/code> opens the file inside the isolate."
+    }
+   ]
+  },
+  {
+   "q": "What is in the <code>.verified<\/code> stamp?",
+   "options": [
+    {
+     "t": "A copy of the model",
+     "why": "The stamp is a few bytes of text."
+    },
+    {
+     "t": "The expected digest, the file size and its modification time",
+     "ok": true,
+     "why": "<code>_stampContent<\/code> writes those three lines; if size or time change, the file is hashed again."
+    },
+    {
+     "t": "The download URL",
+     "why": "The URL isn't part of the check."
+    }
+   ]
+  },
+  {
+   "q": "Where should the expected digest come from?",
+   "options": [
+    {
+     "t": "A <code>.sha256<\/code> file next to the model on the same server",
+     "why": "If the server serves a bad model, it can serve a matching digest too; it then only catches transfer damage."
+    },
+    {
+     "t": "Pinned in the app's code (or another trusted source)",
+     "ok": true,
+     "why": "<code>bitnet_model_info.dart<\/code> pins it in the model catalog."
+    },
+    {
+     "t": "Computed by the app after the first download",
+     "why": "Then the first download is never checked."
+    }
+   ]
+  },
+  {
+   "q": "The digests don't match. What does the package do?",
+   "options": [
+    {
+     "t": "Loads the model with a warning",
+     "why": "Never load an unverified file."
+    },
+    {
+     "t": "Deletes the file and throws <code>BitNetHashMismatchException<\/code> with both digests",
+     "ok": true,
+     "why": "\"The file has been deleted and will be re-downloaded on the next call.\""
+    },
+    {
+     "t": "Retries the hash",
+     "why": "Hashing the same bytes again gives the same digest."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>SHA-256: any data → 32 bytes; same input, same digest; one changed bit → a completely different digest.</li>
+        <li>Pin the expected digest in code; compare after every download; delete and throw on mismatch.</li>
+        <li>Hash files as a stream (<code>sha256.bind(file.openRead())</code>) in <code>Isolate.run</code>, capturing only the path.</li>
+        <li>On the real 1.19 GB model that took 12.8 s here: too long for the UI isolate, and too long for every start, hence the stamp.</li>
+        <li>The web has <code>crypto.subtle.digest</code>, in secure contexts only.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/sha256-avalanche.js"></script>
+</body>
+</html>

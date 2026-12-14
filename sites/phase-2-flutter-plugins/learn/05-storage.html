@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files and storage on every platform · Phase 2</title>
+<meta name="description" content="path_provider directories on each platform, backups and the Android 25 MB limit, no-backup storage, package:path, and atomic writes with temp files and rename.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="05-storage">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Files and storage on every platform</h1>
+      <p class="subtitle">Where a 1 GB model belongs on Android, iOS, Linux and the web.</p>
+      <p data-module-meta><span>Prerequisites: <a href="04-federated.html">Federated plugins</a> (path_provider is one)</span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>An on-device model is a single file of more than a gigabyte. Put it in the wrong folder and it fills the user's iCloud, breaks their Android backup, gets deleted when space runs low, or shows up in their Documents. <code>bitnet_flutter_ai</code> has a whole file about where the model goes. This module explains every decision in it, plus the small write pattern that keeps the chat history safe when the app is killed.</p>
+    </section>
+
+    <h2 id="getters">The directories <code>path_provider</code> gives you</h2>
+    <p>An app can't write just anywhere. Each OS gives it private folders with different rules: is the folder backed up, can the system empty it, can the user see it? <code>path_provider</code> (a federated plugin, module 04) asks the OS for them. These are the getters <code>bitnet_flutter_ai</code>'s work depends on, with their doc comments:</p>
+    <table>
+      <thead><tr><th>Getter</th><th>Doc comment says</th><th>Android</th><th>iOS</th><th>Linux</th></tr></thead>
+      <tbody>
+        <tr><td><code>getApplicationSupportDirectory()</code></td><td>"Use this for files you don’t want exposed to the user." Created if missing.</td><td><code>Context.getFilesDir()</code></td><td>Application Support</td><td><code>$XDG_DATA_HOME/&lt;app id&gt;</code> (<code>~/.local/share/…</code>)</td></tr>
+        <tr><td><code>getApplicationDocumentsDirectory()</code></td><td>For data "that is user-generated, or that cannot otherwise be recreated". Use another path "if the data is not user-generated."</td><td><code>getDir("flutter")</code></td><td>Documents</td><td>The user's <code>~/Documents</code></td></tr>
+        <tr><td><code>getApplicationCacheDirectory()</code></td><td>"application-specific cache files". Created if missing.</td><td><code>Context.getCacheDir()</code></td><td>Caches</td><td><code>$XDG_CACHE_HOME/&lt;app id&gt;</code></td></tr>
+        <tr><td><code>getTemporaryDirectory()</code></td><td>"Files in this directory may be cleared at any time."</td><td><code>getCacheDir()</code></td><td>Caches</td><td><code>$TMPDIR</code> or <code>/tmp</code></td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Mappings read from the source of the versions the package's example resolves: <code>path_provider_android</code> 2.3.1, <code>path_provider_foundation</code> 2.6.0, <code>path_provider_linux</code> 2.2.2. Note that on iOS <code>getTemporaryDirectory()</code> returns Caches, not <code>tmp</code>.</p>
+
+    <h2 id="backups">Backups: why a model can break them</h2>
+    <p>Phones back up app folders to the cloud. That's great for a chat history and terrible for a 1.19 GB model the app can download again:</p>
+    <ul>
+      <li><strong>Android</strong> Auto Backup includes files from <code>getFilesDir()</code> and <code>getDir()</code> (so both support and documents) and "excludes files in directories returned by <code>getCacheDir()</code>, <code>getCodeCacheDir()</code>, and <code>getNoBackupFilesDir()</code>". The limit is 25 MB per app. Above it, Android calls <code>onQuotaExceeded()</code> and backs up nothing, so one big model would cost the user the backup of <em>all</em> the app's data.</li>
+      <li><strong>iOS</strong>: "files in <code>Documents/</code> and <code>Application Support/</code> are backed up by default". Caches is not, but "the system may delete the <code>Caches</code> directory on rare occasions when the system is very low on disk space". The fix for a big rebuildable file is a flag: "You can exclude files from the backup by calling <code>-[NSURL setResourceValue:forKey:error:]</code> using the <code>NSURLIsExcludedFromBackupKey</code> key". Apple's rule: "Any file that can be re-created or downloaded must be excluded from the backup."</li>
+      <li><strong>Linux</strong> has no OS backup service. The only question there is whose folder it is (on Linux, Documents is the user's own <code>~/Documents</code>).</li>
+    </ul>
+    <p>So "cache or support?" has no single right answer. A cache folder may be emptied, which means a 1 GB re-download. A support folder is backed up, which breaks the backup (Android) or fills iCloud (iOS). The package uses a third option: a folder that is kept but not backed up.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: where does it go?</h2>
+      <p class="lead">Pick a platform and what you're storing. The answers follow the platform docs and the package's own code at <code>b462203</code>.</p>
+      <div data-widget="storage-map"></div>
+    </section>
+
+    <h2 id="paths">Building paths with <code>package:path</code></h2>
+    <p>Never glue paths together with <code>+</code>. <code>package:path</code>'s <code>p.join</code> adds the right separator for the platform and avoids doubled or missing slashes. The cache builds all three of its file names this way:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart"><code>    final modelFile = File(p.join(dir.path, model.ggufFileName));
+    final tempFile = File(p.join(dir.path, '${model.ggufFileName}.part'));
+    final stampFile = File(p.join(dir.path, '${model.ggufFileName}.verified'));</code></pre>
+    <p>Other useful helpers: <code>p.basename</code> (the file name), <code>p.dirname</code> (the folder) and <code>p.extension</code>. (The chat store builds <code>'${support.path}/bitnet_chat'</code> by hand. It works on the platforms it runs on, but <code>p.join</code> is the safer habit.)</p>
+
+    <h2 id="atomic">Writing files safely: temp file, then rename</h2>
+    <p>If the app is killed while writing <code>chat.json</code> in place, the file is left half-written, and the chat is lost. The safe pattern has three steps:</p>
+    <ol>
+      <li>write the new content to a <strong>temporary</strong> file next to the real one;</li>
+      <li><strong>flush</strong> it, so the bytes are really on disk;</li>
+      <li><strong>rename</strong> it over the real name. A rename within one folder either happens completely or not at all, so a reader sees the old file or the new one, never half of each.</li>
+    </ol>
+    <p>The package does exactly this for every chat file:</p>
+<pre data-lang="dart" data-file="lib/src/session/chat_store_file.dart" data-hl="3-6"><code>  static Future&lt;void&gt; _writeJson(File f, Map&lt;String, Object?&gt; json) async {
+    await f.parent.create(recursive: true);
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(jsonEncode(json), flush: true);
+    if (Platform.isWindows) await _deleteIfExists(f); // rename cannot replace
+    await tmp.rename(f.path);
+  }</code></pre>
+    <p>The same idea protects the model. A download writes to <code>….gguf.part</code>, and only a complete download is renamed to <code>….gguf</code> (module 06). A <code>.gguf</code> file without <code>.part</code> therefore always means "complete", and a <code>.part</code> means "can be resumed".</p>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>Where the model goes, per platform:</p>
+<pre data-lang="dart" data-file="lib/src/cache/cache_location_io.dart" data-hl="6,8-9,13,18,26"><code>/// Where downloaded models live — always somewhere device backups skip, so a
+/// &gt;1 GB re-downloadable file never lands in the user's iCloud / Google
+/// backup (on Android it would also exceed Auto Backup's 25 MB quota and make
+/// the app's entire backup fail).
+///
+/// * Android: `Context.getNoBackupFilesDir()/bitnet_flutter_ai` (JNIgen).
+///   Models from older versions (in the files dir) are moved there once.
+/// * iOS / macOS: `&lt;Application Support&gt;/bitnet_flutter_ai`, flagged with
+///   `NSURLIsExcludedFromBackupKey` (Objective-C interop).
+/// * Elsewhere: `&lt;Application Support&gt;/bitnet_flutter_ai`.
+Future&lt;Directory&gt; modelCacheDirectory() async {
+  final support = await getApplicationSupportDirectory();
+  final legacy = Directory(p.join(support.path, _folder));
+  if (!Platform.isAndroid) {
+    if (!_prepared &amp;&amp; (Platform.isIOS || Platform.isMacOS)) {
+      await legacy.create(recursive: true);
+      if (!AppleDevice.excludeFromBackup(legacy.path)) {
+        BitNetLog.log('cache', 'could not exclude ${legacy.path} from backup');
+      }
+      _prepared = true;
+    }
+    return legacy;
+  }
+
+  final dir = Directory(p.join(AndroidDevice.noBackupDir(), _folder));
+  if (!_prepared) {
+    await _migrate(legacy, dir);
+    _prepared = true;
+  }
+  return dir;
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>Android's no-backup folder isn't offered by <code>path_provider</code>, so the package asks Android itself (<code>AndroidDevice.noBackupDir()</code>, JNIgen). On iOS/macOS it sets the backup flag through <code>package:objective_c</code>. Both are direct calls, no channel (module 02).</li>
+        <li><code>_migrate</code> moves models that older versions stored in the support folder. When you change where files live, existing users' files must follow, or they download 1 GB again.</li>
+        <li>The comment counts the cost the other way round as well: past 25 MB the app's <em>entire</em> backup fails, not only the model.</li>
+        <li>The web version of this file (<code>cache_location_web.dart</code>) just throws <code>UnsupportedError</code>: on the web the model lives in the browser's Cache API (Phase 5), and the chat in <code>localStorage</code> (<code>LocalStorageChatStore</code>).</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Saving a downloaded model in the documents directory.<span class="fix">It's backed up (iCloud; Android Auto Backup, where it breaks the 25 MB limit), and on Linux it's the user's own <code>~/Documents</code>. Use a no-backup app folder.</span></li>
+        <li>Saving it in the temporary or cache directory to avoid backups.<span class="fix">"Files in this directory may be cleared at any time." The user then pays for a 1 GB download again.</span></li>
+        <li>Writing a settings or chat file in place.<span class="fix">Write a <code>.tmp</code> file with <code>flush: true</code>, then <code>rename</code> it over the old one.</span></li>
+        <li>Building paths with string concatenation.<span class="fix"><code>p.join(dir.path, 'models', name)</code>.</span></li>
+        <li>Moving where files are stored without a migration.<span class="fix">Existing users' files stay in the old place. Move them once, like <code>_migrate</code>.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Part 1 (plain Dart): write <code>writeAtomically(File file, String text)</code> using the temp-file-and-rename pattern, write a settings file twice, and check that only the final file is left in the folder.</p>
+      <p>Part 2 (Flutter app, on your phone or desktop): print the path of each <code>path_provider</code> directory and compare them with the table above.</p>
+      <details class="reveal"><summary>Hint</summary><p><code>writeAsString(text, flush: true)</code> waits until the bytes are written. <code>File.rename</code> returns the new <code>File</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="bin/atomic.dart"><code>import 'dart:io';
+
+/// Writes [text] to [file] so that a crash never leaves a half-written file:
+/// write a temporary file next to it, flush it to disk, then rename.
+Future&lt;void&gt; writeAtomically(File file, String text) async {
+  final tmp = File('${file.path}.tmp');
+  await tmp.writeAsString(text, flush: true);
+  if (Platform.isWindows &amp;&amp; file.existsSync()) await file.delete(); // rename can't replace there
+  await tmp.rename(file.path);
+}
+
+Future&lt;void&gt; main() async {
+  final dir = await Directory.systemTemp.createTemp('atomic_');
+  final file = File('${dir.path}/settings.json');
+  await writeAtomically(file, '{"theme": "dark"}');
+  await writeAtomically(file, '{"theme": "light"}');
+  print(file.readAsStringSync());
+  print(dir.listSync().map((e) =&gt; e.uri.pathSegments.last).toList());
+  await dir.delete(recursive: true);
+}</code></pre>
+<pre data-lang="text"><code>{"theme": "light"}
+[settings.json]</code></pre>
+        <p>The <code>.tmp</code> file is gone after each rename, so only <code>settings.json</code> is left. Part 2: in any widget, <code>print((await getApplicationSupportDirectory()).path)</code> and the same for the other getters. On Linux the support path is <code>~/.local/share/&lt;application id&gt;</code>; for the package's example app that folder holds the 1,187,801,280-byte model.</p>
+        <p class="muted">Part 1 tested with Dart 3.14.0 on Linux (<code>dart analyze</code>: no issues). Part 2 depends on your device.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "Why not store a 1 GB model in the documents directory on iOS?",
+   "options": [
+    {
+     "t": "Documents is backed up to iCloud by default and is meant for user-created content",
+     "ok": true,
+     "why": "Apple: Documents is backed up; it's for user-generated content. A re-downloadable model must be excluded from backup."
+    },
+    {
+     "t": "Documents is read-only",
+     "why": "Apps can write there."
+    },
+    {
+     "t": "Documents is emptied at every launch",
+     "why": "That's not true of Documents; even Caches is only cleared rarely, when space is very low."
+    }
+   ]
+  },
+  {
+   "q": "On Android, what happens when an app's backup data is over 25 MB?",
+   "options": [
+    {
+     "t": "Only the first 25 MB are backed up",
+     "why": "There is no partial backup."
+    },
+    {
+     "t": "The system calls <code>onQuotaExceeded()<\/code> and doesn't back up the app's data",
+     "ok": true,
+     "why": "That's why the package keeps the model in <code>getNoBackupFilesDir()<\/code>."
+    },
+    {
+     "t": "Google Drive asks the user to upgrade",
+     "why": "The limit is per app, whatever the user's storage plan."
+    }
+   ]
+  },
+  {
+   "q": "Why is writing to <code>chat.json.tmp<\/code> and renaming safer than writing <code>chat.json<\/code> directly?",
+   "options": [
+    {
+     "t": "A crash during the write leaves the old <code>chat.json<\/code> whole; the rename swaps in the complete new file",
+     "ok": true,
+     "why": "The rename happens completely or not at all, so readers never see half a file."
+    },
+    {
+     "t": "Renaming is faster than writing",
+     "why": "Speed isn't the point; the write still happens."
+    },
+    {
+     "t": "<code>.tmp<\/code> files are compressed",
+     "why": "A name doesn't change how a file is stored."
+    }
+   ]
+  },
+  {
+   "q": "What does <code>getTemporaryDirectory()<\/code> return on iOS (path_provider_foundation 2.6.0)?",
+   "options": [
+    {
+     "t": "<code>tmp/<\/code>",
+     "why": "We read the source: it asks for <code>NSCachesDirectory<\/code>."
+    },
+    {
+     "t": "Caches",
+     "ok": true,
+     "why": "<code>getTemporaryPath()<\/code> returns <code>_getDirectoryPath(NSSearchPathDirectory.NSCachesDirectory)<\/code>."
+    },
+    {
+     "t": "Documents",
+     "why": "Documents is <code>getApplicationDocumentsDirectory()<\/code>."
+    }
+   ]
+  },
+  {
+   "q": "The package stores the model in Android's no-backup folder. How does it get that path?",
+   "options": [
+    {
+     "t": "<code>getApplicationSupportDirectory()<\/code>",
+     "why": "That's <code>getFilesDir()<\/code>, which is backed up."
+    },
+    {
+     "t": "By calling Android's <code>Context.getNoBackupFilesDir()<\/code> directly through JNIgen bindings",
+     "ok": true,
+     "why": "path_provider has no getter for it; <code>AndroidDevice.noBackupDir()<\/code> asks Android itself."
+    },
+    {
+     "t": "A platform channel",
+     "why": "The package has no channels (module 02)."
+    }
+   ]
+  },
+  {
+   "q": "On Linux, what is <code>getApplicationDocumentsDirectory()<\/code>?",
+   "options": [
+    {
+     "t": "A hidden per-app folder",
+     "why": "That's the support directory (<code>~/.local/share/&lt;id&gt;<\/code>)."
+    },
+    {
+     "t": "The user's own Documents folder (XDG <code>DOCUMENTS<\/code>)",
+     "ok": true,
+     "why": "So app-managed files put there end up between the user's own files."
+    },
+    {
+     "t": "<code>/tmp<\/code>",
+     "why": "That's the temporary directory (when <code>$TMPDIR<\/code> is not set)."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Support = private and kept; documents = the user's files; cache and temp = may be cleared.</li>
+        <li>Phones back up support and documents. Big re-downloadable files go to a no-backup place (Android <code>getNoBackupFilesDir()</code>, or iOS with <code>NSURLIsExcludedFromBackupKey</code>).</li>
+        <li>On Android one big file over the 25 MB quota stops the whole app backup.</li>
+        <li>Write important files to a temp name, flush, then rename; use <code>.part</code> for unfinished downloads.</li>
+        <li>Build paths with <code>p.join</code>; migrate old files when you move them.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/storage-map.js"></script>
+</body>
+</html>

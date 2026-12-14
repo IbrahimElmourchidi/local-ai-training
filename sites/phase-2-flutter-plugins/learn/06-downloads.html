@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloading large files reliably · Phase 2</title>
+<meta name="description" content="Stream a 1 GB file to disk with package:http, resume it with HTTP Range requests (206, 200, 416), catch dropped and short connections, throttle progress and prevent double downloads.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="06-downloads">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Downloading large files reliably</h1>
+      <p class="subtitle">Streaming, resuming with Range, and every way a download fails.</p>
+      <p data-module-meta><span>Prerequisites: <a href="05-storage.html">Files and storage</a>; Phase 1 <a href="../../phase-1-dart-foundations/learn/02-streams.html">streams</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Before a model can run, the app must download it: more than a gigabyte, often over a phone connection that drops. A download that starts over from zero after every drop, or that saves a cut-off file as if it were complete, makes the whole plugin unusable. <code>bitnet_flutter_ai</code>'s cache handles every case, and so will your code after this module.</p>
+    </section>
+
+    <h2 id="naive">Why the one-line download is wrong for a model</h2>
+    <p>For a small JSON file this is fine:</p>
+<pre data-lang="dart"><code>final response = await http.get(Uri.parse(url)); // waits for the whole body
+await File(path).writeAsBytes(response.bodyBytes);  // 1 GB in memory first</code></pre>
+    <p><code>http.get</code> returns a <code>Response</code> only after the <em>whole</em> body has arrived, and <code>bodyBytes</code> holds all of it in memory. For a 1.19 GB model that means more than a gigabyte of RAM on a phone, no file until the very end, and if the train goes into a tunnel at 95 %, you start again from zero.</p>
+    <p>A model download needs four things the one-liner doesn't have: <strong>streaming</strong> (write pieces as they arrive), <strong>resuming</strong> (continue where it stopped), <strong>honest errors</strong> (know when it failed), and <strong>no half files</strong> under the real name.</p>
+
+    <h2 id="streaming">Streaming the body to a file</h2>
+    <p><code>package:http</code> has a lower-level call. <code>client.send(request)</code> completes as soon as the <strong>headers</strong> arrive and gives you a <code>StreamedResponse</code>. Its <code>stream</code> is a <code>Stream&lt;List&lt;int&gt;&gt;</code> of body pieces (Phase 1, module 02), which you pass to a file's <code>IOSink</code>:</p>
+<pre data-lang="dart"><code>final request = http.Request('GET', Uri.parse(url));
+final response = await client.send(request);   // headers only, so far
+final sink = File('$path.part').openWrite();
+await for (final chunk in response.stream) {    // the body, piece by piece
+  sink.add(chunk);
+}
+await sink.close();</code></pre>
+    <p>Memory use now stays at the size of one piece, whatever the size of the file. Note the <code>.part</code> name: the file isn't the model until it's complete (module 05).</p>
+
+    <h2 id="range">Resuming with an HTTP Range request</h2>
+    <p>If the <code>.part</code> file already holds 600,000 bytes, ask the server for the rest only. That's the <code>Range</code> request header. The server can answer in three ways (MDN, <em>HTTP range requests</em>):</p>
+    <table>
+      <thead><tr><th>Request</th><th>Answer</th><th>Meaning</th><th>What the client does</th></tr></thead>
+      <tbody>
+        <tr><td><code>Range: bytes=600000-</code></td><td><code>206 Partial Content</code><br><code>Content-Range: bytes 600000-1048575/1048576</code></td><td>"Here is the part you asked for." The number after <code>/</code> is the full size.</td><td>Append to the <code>.part</code>.</td></tr>
+        <tr><td><code>Range: bytes=600000-</code></td><td><code>200 OK</code> with the whole file</td><td>The server doesn't support ranges and ignored the header.</td><td>Start again: overwrite the <code>.part</code> from byte 0.</td></tr>
+        <tr><td><code>Range: bytes=1048576-</code></td><td><code>416 Range Not Satisfiable</code><br><code>Content-Range: bytes */1048576</code></td><td>The range starts at or past the end: there's nothing left to send.</td><td>The <code>.part</code> is already complete: rename it.</td></tr>
+      </tbody>
+    </table>
+    <p>A fourth answer is a bug in the server, and it's still possible: a <code>206</code> whose <code>Content-Range</code> starts somewhere else. Appending it would splice the wrong bytes into the file. The safe reaction is to delete the <code>.part</code> and start clean.</p>
+
+    <h2 id="errors">Three ways a download fails</h2>
+    <ol>
+      <li><strong>No connection at all.</strong> <code>client.send</code> throws (DNS, airplane mode, refused).</li>
+      <li><strong>The connection drops mid-body.</strong> <code>client.send</code> already succeeded, so the error arrives later, as an <em>error event of the body stream</em>. With <code>package:http</code> it's a <code>ClientException</code> ("Connection closed while receiving data"), not <code>dart:io</code>'s <code>HttpException</code>. A <code>catch</code> for the wrong type lets it escape. We hit exactly that while writing this module's exercise.</li>
+      <li><strong>The connection closes cleanly, but early.</strong> No exception at all: the stream simply ends at 900 MB of 1.19 GB. Only comparing the bytes received with the expected total catches it. A program that skips the check renames a truncated file to <code>model.gguf</code>.</li>
+    </ol>
+    <p>Wrap all three in one exception type of your own, and keep the <code>.part</code> in every case: the next call resumes.</p>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: break the download</h2>
+      <p class="lead">Start a download, drop the connection halfway, then retry. Change the server's behaviour between tries. For the <code>416</code> case, tick the pause box and kill the app after the last byte, before the rename.</p>
+      <div data-widget="download-simulator"></div>
+    </section>
+
+    <h2 id="progress">Progress without flooding the UI</h2>
+    <p>Progress is <code>(bytes so far) / (total)</code>. The total comes from <code>Content-Length</code> on a <code>200</code>, or from the number after the <code>/</code> in <code>Content-Range</code> on a <code>206</code> (<code>Content-Length</code> there is only the <em>remaining</em> part). A 1 GB download arrives in tens of thousands of pieces; calling <code>setState</code> for each one rebuilds the widget far more often than the screen can show it. The package reports a new value only when it moved by at least <code>_progressEpsilon = 0.005</code> (half a percent), so at most about 200 calls per download, plus a final <code>1.0</code>.</p>
+
+    <h2 id="single-flight">One download per file, even when the user taps twice</h2>
+    <p>Two calls to the same download at the same time would both append to the same <code>.part</code> and corrupt it. The fix is a "single flight" map: the first call stores its <code>Future</code>, and later calls get the same one back. <code>whenComplete</code> removes the entry, so a later call after a failure starts a new attempt.</p>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p><code>ModelCache._download</code> handles every case above. The request and the status codes:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="4,10,16,31,34"><code>    final existingBytes = tempFile.existsSync() ? tempFile.lengthSync() : 0;
+
+    final request = http.Request('GET', Uri.parse(model.ggufDownloadUrl));
+    if (existingBytes &gt; 0) {
+      request.headers['Range'] = 'bytes=$existingBytes-';
+    }
+    // …
+    // 416 on a resume: the `.part` already holds every byte (e.g. the app was
+    // killed between the last chunk and the rename). Promote it; the SHA-256
+    // check that follows decides whether it is actually good.
+    if (response.statusCode == 416 &amp;&amp; existingBytes &gt; 0) {
+      await response.stream.drain&lt;void&gt;();
+      onProgress(1.0);
+      await tempFile.rename(modelFile.path);
+      return;
+    }
+    if (response.statusCode != 200 &amp;&amp; response.statusCode != 206) {
+      await response.stream.drain&lt;void&gt;();
+      throw BitNetDownloadException(
+        'Unexpected HTTP status: ${response.statusCode}',
+        httpStatusCode: response.statusCode,
+      );
+    }
+
+    // A 200 means the server ignored the Range header: start over. A 206 must
+    // continue exactly where the `.part` ends; one for any other offset would
+    // splice mismatched bytes, so drop the `.part` and let the retry start
+    // clean. (A 206 without Content-Range is non-conformant but trusted —
+    // the SHA-256 check still guards the result.)
+    final contentRange = response.headers['content-range'];
+    if (response.statusCode == 206 &amp;&amp;
+        contentRange != null &amp;&amp;
+        !contentRange.startsWith('bytes $existingBytes-')) {
+      await response.stream.drain&lt;void&gt;();
+      await _deleteIfExists(tempFile);
+      throw BitNetDownloadException(
+          'Server resumed at the wrong offset ($contentRange); restarting.');
+    }
+    final isResume = response.statusCode == 206 &amp;&amp; existingBytes &gt; 0;
+    // …
+    final sink = tempFile.openWrite(
+      mode: isResume ? FileMode.append : FileMode.write,
+    );</code></pre>
+      <p>The body loop, the early-end check and the rename:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="6,13-15,22,26,30"><code>    try {
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (expectedTotal &gt; 0) {
+          final fraction =
+              ((startBytes + receivedBytes) / expectedTotal).clamp(0.0, 1.0);
+          if (fraction - lastReported &gt;= _progressEpsilon || fraction &gt;= 1.0) {
+            lastReported = fraction;
+            onProgress(fraction);
+          }
+        }
+      }
+    } catch (e) {
+      await sink.close();
+      throw BitNetDownloadException(
+          'Stream error during model download (will resume): $e');
+    }
+    await sink.close();
+
+    // A connection that closes cleanly but early is NOT a finished download.
+    // Keep the `.part` so the next attempt resumes instead of re-fetching
+    // (or, unpinned, loading a truncated model).
+    final have = startBytes + receivedBytes;
+    if (expectedTotal &gt; 0 &amp;&amp; have &lt; expectedTotal) {
+      throw BitNetDownloadException(
+          'Download incomplete: $have of $expectedTotal bytes (will resume)');
+    }
+    // …
+    // Atomic rename: only once every byte is on disk.
+    await tempFile.rename(modelFile.path);</code></pre>
+      <p>And the single flight in <code>ensureModel</code>:</p>
+<pre data-lang="dart" data-file="lib/src/cache/model_cache.dart" data-hl="7-9"><code>    // Single flight per file: two engines (or a double-tapped "download"
+    // button) must not both append to the same `.part`. Later callers share
+    // the first call's future; their onProgress is not called.
+    final key = model.ggufFileName;
+    // Block body on purpose: `=&gt; _inFlight.remove(key)` would return this very
+    // future to whenComplete, which then waits on itself forever.
+    return _inFlight[key] ??=
+        _ensureModel(model, onProgress, client).whenComplete(() {
+      _inFlight.remove(key);
+    });
+  }
+
+  static final Map&lt;String, Future&lt;String&gt;&gt; _inFlight = {};</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li><code>catch (e)</code> in the body loop catches every error type, including the <code>ClientException</code> of a dropped connection. The message says "(will resume)" because the <code>.part</code> is kept.</li>
+        <li><code>response.stream.drain()</code> before each early <code>return</code> or <code>throw</code>: an unread body would keep the connection busy.</li>
+        <li>The 416 branch doesn't trust the <code>.part</code> blindly: the SHA-256 check that follows (module 07) decides.</li>
+        <li>The comment on <code>whenComplete</code> explains a real trap: with an arrow function, the callback would return <code>_inFlight.remove(key)</code>, which is this very future, and <code>whenComplete</code> would wait for itself forever.</li>
+        <li>The package's tests cover each branch with a fake HTTP client: "sends Range header when .part file exists", "a connection that ends early keeps the .part for resuming", "HTTP 416 on a complete .part promotes and verifies it", "a 206 for the wrong offset discards the .part" and "concurrent ensureModel calls share one download" (<code>test/model_cache_test.dart</code>; module 08 shows how).</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li><code>http.get</code> and <code>writeAsBytes</code> for a large file.<span class="fix"><code>client.send</code> and write the <code>stream</code> to an <code>IOSink</code>.</span></li>
+        <li>Writing straight to <code>model.gguf</code>.<span class="fix">Write <code>model.gguf.part</code>, rename when complete. A file with the real name is always complete.</span></li>
+        <li>Appending after any answer to a Range request.<span class="fix">Append only on a <code>206</code> that starts at your offset. On a <code>200</code>, start from 0.</span></li>
+        <li>Catching <code>HttpException</code> around the body loop.<span class="fix"><code>package:http</code> reports a dropped body as <code>ClientException</code>. Catch broadly and wrap in your own exception.</span></li>
+        <li>Treating the end of the stream as success.<span class="fix">Compare the bytes received with the expected total.</span></li>
+        <li>Calling <code>setState</code> for every chunk.<span class="fix">Report progress only when it moved by a visible step.</span></li>
+        <li>Deleting the <code>.part</code> after a network error.<span class="fix">Keep it: that's what makes the next try a resume.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>In a plain Dart package with <code>http</code> and <code>crypto</code>, write <code>download(Uri url, File target, {required onProgress})</code> that streams to <code>target.part</code>, resumes with Range, handles 200, 206 and 416, wraps every failure in a <code>DownloadFailed</code> exception and renames only complete files. Test it against a local <code>HttpServer</code> that drops the connection once after 600,000 of 1,048,576 bytes, then against one that ignores <code>Range</code>.</p>
+      <details class="reveal"><summary>Hint</summary><p>Read the length of the <code>.part</code> first. Use <code>FileMode.append</code> only on a <code>206</code>. Put <code>sink.close()</code> in a <code>finally</code>, so the file is closed on every path. Your test server can close the response early after sending part of the body.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="dl/lib/downloader.dart"><code>import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+/// Thrown when a download fails. The `.part` file is kept, so calling
+/// [download] again resumes.
+class DownloadFailed implements Exception {
+  final String message;
+  DownloadFailed(this.message);
+  @override
+  String toString() =&gt; 'DownloadFailed: $message';
+}
+
+/// Downloads [url] to [target], resuming from `&lt;target&gt;.part` if it exists.
+/// Calls [onProgress] with 0.0–1.0. Throws [DownloadFailed] on failure.
+Future&lt;void&gt; download(
+  Uri url,
+  File target, {
+  required void Function(double) onProgress,
+  http.Client? client,
+}) async {
+  final part = File('${target.path}.part');
+  final have = part.existsSync() ? part.lengthSync() : 0;
+  final c = client ?? http.Client();
+  try {
+    final request = http.Request('GET', url);
+    if (have &gt; 0) request.headers['Range'] = 'bytes=$have-';
+    final http.StreamedResponse response;
+    try {
+      response = await c.send(request);
+    } on Exception catch (e) {
+      throw DownloadFailed('network error: $e');
+    }
+
+    if (response.statusCode == 416 &amp;&amp; have &gt; 0) {
+      await response.stream.drain&lt;void&gt;(); // .part is already complete
+      await part.rename(target.path);
+      return;
+    }
+    if (response.statusCode != 200 &amp;&amp; response.statusCode != 206) {
+      await response.stream.drain&lt;void&gt;();
+      throw DownloadFailed('HTTP ${response.statusCode}');
+    }
+    // 200 = the server ignored Range: start again from byte 0.
+    final resume = response.statusCode == 206;
+    final start = resume ? have : 0;
+    final total = start + (response.contentLength ?? 0);
+
+    final sink = part.openWrite(mode: resume ? FileMode.append : FileMode.write);
+    var received = 0;
+    try {
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total &gt; 0) onProgress((start + received) / total);
+      }
+    } on Exception catch (e) {
+      // A dropped connection arrives here as an error event of the body
+      // stream (http.ClientException), not as an HttpException.
+      throw DownloadFailed('stream error: $e');
+    } finally {
+      await sink.close();
+    }
+    if (total &gt; 0 &amp;&amp; start + received &lt; total) {
+      throw DownloadFailed('closed at ${start + received} of $total bytes');
+    }
+    await part.rename(target.path); // only complete files get the real name
+  } finally {
+    if (client == null) c.close();
+  }
+}</code></pre>
+<pre data-lang="dart" data-file="dl/bin/dl.dart"><code>import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:dl/downloader.dart';
+
+import 'server.dart';
+
+Future&lt;void&gt; main() async {
+  final server = await startServer(dropAt: 600000); // drops once at ~57%
+  final url = Uri.parse('http://127.0.0.1:${server.port}/model.bin');
+  final dir = await Directory.systemTemp.createTemp('dl_');
+  final target = File('${dir.path}/model.bin');
+
+  for (var attempt = 1; attempt &lt;= 3; attempt++) {
+    try {
+      await download(url, target, onProgress: (_) {});
+      print('done after $attempt attempt(s): ${target.lengthSync()} bytes');
+      break;
+    } on DownloadFailed catch (e) {
+      final part = File('${target.path}.part');
+      print('attempt $attempt failed: ${e.message.split(',').first}');
+      print('  .part keeps ${part.lengthSync()} bytes');
+    }
+  }
+  final digest = await sha256.bind(target.openRead()).first;
+  print('sha256 $digest');
+  await server.close(force: true);
+  await dir.delete(recursive: true);
+}</code></pre>
+        <p>With a server that supports Range:</p>
+<pre data-lang="text"><code>server: no Range -&gt; 200, drops after byte 600000
+attempt 1 failed: stream error: ClientException: Connection closed while receiving data
+  .part keeps 600000 bytes
+server: bytes=600000- -&gt; 206 (bytes 600000-1048575/1048576)
+done after 2 attempt(s): 1048576 bytes
+sha256 3617860390ce98fe34c1bb89382ea7122d3b6890069e30a078892492ba0c774d</code></pre>
+        <p>With a server that ignores Range (it answers <code>200</code>, and the client starts over):</p>
+<pre data-lang="text"><code>server: no Range -&gt; 200, drops after byte 600000
+attempt 1 failed: stream error: ClientException: Connection closed while receiving data
+  .part keeps 600000 bytes
+server: bytes=600000- -&gt; 200
+done after 2 attempt(s): 1048576 bytes
+sha256 3617860390ce98fe34c1bb89382ea7122d3b6890069e30a078892492ba0c774d</code></pre>
+        <p>Same SHA-256 both times, and Python's <code>hashlib</code> gives the same value for the served bytes, so the resumed file is byte-for-byte right. Unlike the package, this solution computes the total from <code>Content-Length</code> only; read the size after the <code>/</code> of <code>Content-Range</code> as well if you want to be stricter.</p>
+        <p class="muted">Tested with Dart 3.14.0 and http 1.7.0 on Linux; <code>dart analyze</code>: no issues. The 42-line test server (<code>dl/bin/server.dart</code>, <code>dart:io</code> <code>HttpServer</code>) is not shown.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "The <code>.part<\/code> holds 600,000 bytes. You send <code>Range: bytes=600000-<\/code> and the server answers <code>200 OK<\/code>. What now?",
+   "options": [
+    {
+     "t": "Append the body to the <code>.part<\/code>",
+     "why": "The 200 body starts at byte 0. Appending gives a file of 1,648,576 bytes with the first 600,000 twice."
+    },
+    {
+     "t": "Overwrite the <code>.part<\/code> from byte 0",
+     "ok": true,
+     "why": "A 200 means the server ignored Range and sends the whole file."
+    },
+    {
+     "t": "Throw an error",
+     "why": "200 is a valid answer; the download can succeed."
+    }
+   ]
+  },
+  {
+   "q": "What does <code>416<\/code> mean when you resume a download?",
+   "options": [
+    {
+     "t": "The file was deleted on the server",
+     "why": "That would be 404."
+    },
+    {
+     "t": "Your range starts at or past the end: the <code>.part<\/code> already has every byte",
+     "ok": true,
+     "why": "The package renames the <code>.part<\/code> and lets the SHA-256 check decide."
+    },
+    {
+     "t": "The server is overloaded",
+     "why": "That's 503."
+    }
+   ]
+  },
+  {
+   "q": "A connection drops halfway through the body. What does <code>package:http<\/code> deliver?",
+   "options": [
+    {
+     "t": "<code>client.send<\/code> throws",
+     "why": "<code>send<\/code> already completed when the headers arrived."
+    },
+    {
+     "t": "An error event (<code>ClientException<\/code>) on the response stream",
+     "ok": true,
+     "why": "Our demo printed: \"ClientException: Connection closed while receiving data\"."
+    },
+    {
+     "t": "Nothing; the stream ends normally",
+     "why": "That happens when the server closes cleanly but early, a different case, caught by the byte count."
+    }
+   ]
+  },
+  {
+   "q": "Why does the package compare <code>have<\/code> with <code>expectedTotal<\/code> after the loop?",
+   "options": [
+    {
+     "t": "To report progress",
+     "why": "Progress is reported inside the loop."
+    },
+    {
+     "t": "A connection that closes cleanly but early raises no error; without the check a truncated file would be renamed to the model",
+     "ok": true,
+     "why": "The comment says it: \"A connection that closes cleanly but early is NOT a finished download.\""
+    },
+    {
+     "t": "To delete extra bytes",
+     "why": "Extra bytes aren't the problem."
+    }
+   ]
+  },
+  {
+   "q": "The user taps \"Download\" twice. What does <code>ensureModel<\/code> do?",
+   "options": [
+    {
+     "t": "Starts two downloads to the same <code>.part<\/code>",
+     "why": "That would corrupt the file, which the single flight prevents."
+    },
+    {
+     "t": "Returns the first call's future to the second caller",
+     "ok": true,
+     "why": "<code>_inFlight[key] ??= …<\/code>; the second caller's onProgress isn't called."
+    },
+    {
+     "t": "Throws an error for the second call",
+     "why": "It shares the future instead."
+    }
+   ]
+  },
+  {
+   "q": "Why does the package report progress only every 0.005?",
+   "options": [
+    {
+     "t": "A rebuild per network chunk would be tens of thousands of rebuilds for one download",
+     "ok": true,
+     "why": "At most ~200 updates, which a progress bar shows just as well."
+    },
+    {
+     "t": "Dart streams can't deliver more often",
+     "why": "Streams deliver every chunk."
+    },
+    {
+     "t": "To make the download faster",
+     "why": "It's about the listener's work, not network speed."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Stream large downloads: <code>client.send</code> plus an <code>IOSink</code>, never <code>http.get</code>.</li>
+        <li>Write to <code>.part</code>, rename when every byte is there.</li>
+        <li>Resume with <code>Range: bytes=N-</code>: 206 = append, 200 = start over, 416 = already complete, 206 at another offset = delete and restart.</li>
+        <li>Catch errors from <code>send</code> <em>and</em> from the body stream; check the byte count at the end.</li>
+        <li>Throttle progress, and allow one download per file at a time.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/download-simulator.js"></script>
+</body>
+</html>

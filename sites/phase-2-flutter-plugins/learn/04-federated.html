@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Federated plugins &amp; plugin_platform_interface · Phase 2</title>
+<meta name="description" content="Federated Flutter plugins: app-facing, platform interface and implementation packages, endorsement, the token check, and when a single package is enough.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="04-federated">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Federated plugins & plugin_platform_interface</h1>
+      <p class="subtitle">App-facing package, platform interface, implementations.</p>
+      <p data-module-meta><span>Prerequisites: <a href="03-pigeon.html">Type-safe channels with Pigeon</a>, Phase 1 <a href="../../phase-1-dart-foundations/learn/06-conditional-imports.html">conditional imports</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>The plugin template's <code>…_platform_interface.dart</code> file (module 00) is a small version of a bigger idea: splitting a plugin so each platform can live in its own package. <code>path_provider</code>, a dependency of <code>bitnet_flutter_ai</code>, is built that way, while the package itself chose not to be, though it still lists <code>plugin_platform_interface</code>. You'll learn both designs and when each one fits.</p>
+    </section>
+
+    <h2 id="split">One plugin, several packages</h2>
+    <p>So far each plugin was one package with every platform inside it. A <strong>federated plugin</strong> splits it up. The Flutter docs name three parts:</p>
+    <ul>
+      <li>the <strong>app-facing</strong> package: "The interface that plugin users interact with when using the plugin." Apps depend on this one only (<code>path_provider</code>);</li>
+      <li>the <strong>platform interface</strong> package: "The interface that glues the app-facing interface to the platform implementations(s)" (<code>path_provider_platform_interface</code>);</li>
+      <li>one or more <strong>platform implementation</strong> packages: "One or more implementations that contain the platform-specific implementation code" (<code>path_provider_android</code>, <code>path_provider_foundation</code>, <code>path_provider_linux</code>, <code>path_provider_windows</code>).</li>
+    </ul>
+    <p>Why bother? Each platform can be maintained, versioned and published separately, often by different people. And anyone can add a platform the original author never planned for, without forking the plugin: they publish their own package that <code>implements</code> it.</p>
+    <p><code>path_provider</code>, which <code>bitnet_flutter_ai</code> depends on, is built exactly like this. Its pubspec (version 2.1.6, the one the example app resolves) endorses one package per platform:</p>
+<pre data-lang="yaml" data-file="path_provider 2.1.6: pubspec.yaml"><code>flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: path_provider_android
+      ios:
+        default_package: path_provider_foundation
+      linux:
+        default_package: path_provider_linux
+      macos:
+        default_package: path_provider_foundation
+      windows:
+        default_package: path_provider_windows</code></pre>
+    <p>An <strong>endorsed</strong> implementation is one the app-facing package names with <code>default_package</code> (and depends on), so apps get it without adding anything. Each platform package says which plugin it belongs to:</p>
+<pre data-lang="yaml" data-file="path_provider_linux 2.2.2: pubspec.yaml"><code>flutter:
+  plugin:
+    implements: path_provider
+    platforms:
+      linux:
+        dartPluginClass: PathProviderLinux</code></pre>
+
+    <h2 id="interface">The platform interface</h2>
+    <p>The middle package holds one abstract class with a static <code>instance</code>. The app-facing package calls <code>instance</code>; each platform package replaces it at start-up. Here is our battery version, built like <code>path_provider_platform_interface</code>:</p>
+<pre data-lang="dart" data-file="battery_platform_interface/lib/battery_platform_interface.dart" data-hl="4-5,7,13-16,19-21"><code>import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+/// The interface every platform implementation of `battery` extends.
+abstract class BatteryPlatform extends PlatformInterface {
+  BatteryPlatform() : super(token: _token);
+
+  static final Object _token = Object();
+
+  static BatteryPlatform _instance = _UnsupportedBattery();
+
+  /// The implementation in use. Platform packages set it in registerWith().
+  static BatteryPlatform get instance =&gt; _instance;
+
+  static set instance(BatteryPlatform instance) {
+    PlatformInterface.verify(instance, _token);
+    _instance = instance;
+  }
+
+  /// The battery level in percent.
+  Future&lt;int&gt; getBatteryLevel() {
+    throw UnimplementedError('getBatteryLevel() has not been implemented.');
+  }
+}
+
+/// Used until a platform package registers itself.
+class _UnsupportedBattery extends BatteryPlatform {}</code></pre>
+    <p>Every method has a <strong>default body</strong> that throws <code>UnimplementedError</code>. That's the reason platform packages must <code>extend</code> the class, not <code>implement</code> it. The <code>plugin_platform_interface</code> README: "newly added methods to platform interfaces are not considered breaking changes. Extending a platform interface ensures that subclasses will get the default implementations from the base class, while platform implementations that <code>implements</code> their platform interface will be broken by newly added methods."</p>
+    <p>So the interface's author can add a method in a minor release, and implementations they don't control (maybe a third-party Windows package) keep compiling. <code>PlatformInterface.verify(instance, _token)</code> enforces the rule at run time. Only a constructor of the interface hands over the private <code>_token</code>, and only subclasses run that constructor.</p>
+    <p>A platform package then extends it and registers itself:</p>
+<pre data-lang="dart" data-file="battery_android/lib/battery_android.dart" data-hl="5,9-11"><code>import 'package:battery_platform_interface/battery_platform_interface.dart';
+import 'package:flutter/services.dart';
+
+/// The Android implementation of `battery`.
+class BatteryAndroid extends BatteryPlatform {
+  static const _channel = MethodChannel('battery_android');
+
+  /// Called by Flutter's Dart plugin registrant before main() runs.
+  static void registerWith() {
+    BatteryPlatform.instance = BatteryAndroid();
+  }
+
+  @override
+  Future&lt;int&gt; getBatteryLevel() async =&gt;
+      (await _channel.invokeMethod&lt;int&gt;('getBatteryLevel'))!;
+}</code></pre>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: the battery plugin, federated</h2>
+      <p class="lead">Module 02's battery plugin split into <code>battery</code>, <code>battery_platform_interface</code> and <code>battery_android</code>. All files and outputs are from our build (Flutter 3.50.1).</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{&quot;file&quot;: &quot;battery/pubspec.yaml&quot;, &quot;lang&quot;: &quot;yaml&quot;, &quot;hl&quot;: &quot;5-6,8,12&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;, &quot;code&quot;: &quot;dependencies:\n  flutter:\n    sdk: flutter\n  battery_platform_interface:\n    path: ../battery_platform_interface\n  battery_android:\n    path: ../battery_android\n\nflutter:\n  plugin:\n    platforms:\n      android:\n        default_package: battery_android&quot;}'><strong>App-facing package</strong> <code>battery</code>: the only one apps add to their pubspec. It endorses <code>battery_android</code> as the Android implementation with <code>default_package</code>, and depends on it, so apps get it automatically.</li>
+          <li data-state='{&quot;file&quot;: &quot;battery/lib/battery.dart&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;, &quot;hl&quot;: &quot;5&quot;, &quot;code&quot;: &quot;import &#x27;package:battery_platform_interface/battery_platform_interface.dart&#x27;;\n\n/// The API apps use. It forwards to whichever implementation registered.\nclass Battery {\n  Future&lt;int&gt; getBatteryLevel() =&gt; BatteryPlatform.instance.getBatteryLevel();\n}&quot;}'>Its Dart API forwards every call to whatever implementation is registered. It doesn't know Android exists.</li>
+          <li data-state='{&quot;file&quot;: &quot;battery_android/pubspec.yaml&quot;, &quot;lang&quot;: &quot;yaml&quot;, &quot;hl&quot;: &quot;3,7-8&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;, &quot;code&quot;: &quot;flutter:\n  plugin:\n    implements: battery\n    platforms:\n      android:\n        package: com.example.battery_android\n        pluginClass: BatteryAndroidPlugin\n        dartPluginClass: BatteryAndroid&quot;}'><strong>Platform package</strong> <code>battery_android</code>: <code>implements: battery</code> says which plugin it belongs to. It has both a native class (Kotlin, the channel handler) and a <code>dartPluginClass</code>.</li>
+          <li data-state='{&quot;file&quot;: &quot;example/.dart_tool/flutter_build/dart_plugin_registrant.dart (trimmed)&quot;, &quot;hl&quot;: &quot;1,5&quot;, &quot;kind&quot;: &quot;ok&quot;, &quot;label&quot;: &quot;flutter build apk --debug&quot;, &quot;out&quot;: &quot;✓ Built build/app/outputs/flutter-apk/app-debug.apk&quot;, &quot;code&quot;: &quot;import &#x27;package:battery_android/battery_android.dart&#x27; as battery_android;\n// …\n    if (Platform.isAndroid) {\n      try {\n        battery_android.BatteryAndroid.registerWith();\n      } catch (err) {\n        print(\n          &#x27;`battery_android` threw an error: $err. &#x27;&quot;}'>When the example app is built, Flutter's Dart registrant calls <code>BatteryAndroid.registerWith()</code> on Android, which puts a <code>BatteryAndroid</code> into <code>BatteryPlatform.instance</code>. This is the generated file from our build.</li>
+          <li data-state='{&quot;file&quot;: &quot;battery_platform_interface/test/battery_platform_interface_test.dart (trimmed)&quot;, &quot;kind&quot;: &quot;ok&quot;, &quot;label&quot;: &quot;flutter test -r expanded&quot;, &quot;out&quot;: &quot;+0: default instance throws UnimplementedError\n+1: an implementation that extends can register\n+2: an implementation that implements is rejected\nPlatform interfaces must not be implemented with `implements`\n+3: All tests passed!&quot;, &quot;code&quot;: &quot;class GoodBattery extends BatteryPlatform {\n  @override\n  Future&lt;int&gt; getBatteryLevel() async =&gt; 42;\n}\n\nclass BadBattery implements BatteryPlatform {\n  @override\n  Future&lt;int&gt; getBatteryLevel() async =&gt; 42;\n}\n\n// …\n  test(&#x27;an implementation that implements is rejected&#x27;, () {\n    expect(() =&gt; BatteryPlatform.instance = BadBattery(),\n        throwsA(isA&lt;AssertionError&gt;()));\n  });&quot;, &quot;hl&quot;: &quot;1,6&quot;}'>The <strong>token check</strong>. A class that <code>extends BatteryPlatform</code> passed the base constructor the private token, so <code>verify</code> accepts it. A class that only <code>implements</code> it never ran that constructor, and setting it as the instance fails. These are our test's real results.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="tests">Tests and the token</h2>
+    <p>The token check would also reject a test fake, because a fake usually <code>implements</code> the class. The package offers a way out for tests only: mix in <code>MockPlatformInterfaceMixin</code>. Its doc comment says it "passes the [PlatformInterface.verify] check even though it isn't using <code>extends</code>" and "is intended for use in tests only". In a release build, <code>verify</code> throws "<code>MockPlatformInterfaceMixin</code> is not intended for use in release builds." <code>bitnet_flutter_ai</code>'s cache tests use it to replace <code>path_provider</code> with a temporary folder (module 08).</p>
+
+        <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: federated plugin vs one package with conditional imports</h2>
+      <table>
+        <thead><tr><th></th><th>Federated plugin</th><th>One package + conditional imports</th></tr></thead>
+        <tbody>
+          <tr><td>Chosen</td><td>At start-up, by registration (<code>registerWith</code> sets <code>instance</code>)</td><td>At compile time, by <code>if (dart.library.…)</code> (Phase 1 module 06)</td></tr>
+          <tr><td>Who can add a platform</td><td>Anyone: publish a package that <code>implements</code> it</td><td>Only the package's author</td></tr>
+          <tr><td>Tests can swap the implementation</td><td>Yes: set <code>instance</code> (with the mixin)</td><td>Only if the author adds a way</td></tr>
+          <tr><td>Packages to publish and version</td><td>3 or more</td><td>1</td></tr>
+          <tr><td>Fits</td><td>Popular plugins with many platforms and maintainers</td><td>One team owning every platform</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p><code>bitnet_flutter_ai</code> lists <code>plugin_platform_interface: ^2.1.8</code> under <code>dependencies</code>, yet no file in <code>lib/</code> imports it (we searched; still true at <code>b462203</code>). It uses its own interfaces and conditional imports instead. Here is one:</p>
+<pre data-lang="dart" data-file="lib/src/device/device_inspector.dart" data-hl="2-3,16,24-25,33"><code>import 'device_health.dart';
+import 'device_inspector_impl.dart'
+    if (dart.library.js_interop) 'device_inspector_web.dart';
+
+export 'device_health.dart';
+
+/// Compatibility check threshold: 3072 MB.
+const int kMinRamBytes = 3072 * 1024 * 1024;
+
+/// Reads device resources (RAM, temperature, power mode) on every platform.
+///
+/// On Android and iOS this uses direct native interop (JNIgen / Objective-C
+/// via `package:objective_c`) instead of a platform channel, so it works
+/// from any isolate — including a background isolate deciding whether to run
+/// a scheduled insight job.
+abstract class DeviceInspector {
+  const DeviceInspector();
+
+  /// Returns total physical RAM in bytes.
+  Future&lt;int&gt; totalPhysicalRamBytes();
+
+  /// Current memory / thermal / power snapshot. Cheap; call it right before
+  /// starting heavy inference.
+  Future&lt;DeviceHealth&gt; health() async =&gt;
+      DeviceHealth(totalRamBytes: await totalPhysicalRamBytes());
+
+  /// Returns true when [totalPhysicalRamBytes] &gt;= 3072 MB.
+  Future&lt;bool&gt; meetsMinimumRam() async =&gt;
+      (await totalPhysicalRamBytes()) &gt;= kMinRamBytes;
+
+  /// The singleton for the current platform.
+  // ignore: prefer_const_declarations
+  static final DeviceInspector instance = deviceInspectorInstance;
+}</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>It's the same shape as a platform interface: an abstract class, default method bodies (<code>health</code>, <code>meetsMinimumRam</code>) and a static <code>instance</code>.</li>
+        <li>But the implementation is picked by a <strong>conditional import</strong> at compile time, and <code>instance</code> is <code>final</code>: nobody outside the package can replace it. No token is needed, because nothing outside can register.</li>
+        <li>The other home-grown interfaces work the same way: <code>InferenceBackend</code> and <code>BitNetEngine</code> (<code>abstract interface class</code>), and <code>ChatStore</code>.</li>
+        <li>One team owns every platform, so federation would add three packages and buy nothing yet. The unused dependency is just clutter: it costs install time and invites the question you're asking now. A cleanup would remove it from the pubspec.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Platform implementations that <code>implements</code> the platform interface.<span class="fix"><code>extends</code> it, so new methods with default bodies don't break you; <code>verify</code> rejects <code>implements</code> anyway.</span></li>
+        <li>Using <code>const Object()</code> as the token.<span class="fix">Every <code>const Object()</code> is the same object, so anyone could pass it. <code>verify</code> throws "<code>const Object()</code> cannot be used as the token." Use <code>static final Object _token = Object();</code>.</span></li>
+        <li>Making apps depend on the platform package directly.<span class="fix">Apps depend on the app-facing package; endorsed implementations come with it through <code>default_package</code>.</span></li>
+        <li>Adding <code>MockPlatformInterfaceMixin</code> to production classes.<span class="fix">It's for tests only; <code>verify</code> refuses it in release builds.</span></li>
+        <li>Federating a plugin that one team maintains for two platforms.<span class="fix">A single package (with conditional imports, or a plugin with several platform folders) is simpler. Federate when separate people or release cycles need it.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Split your battery plugin from module 02 into three packages side by side: <code>battery</code>, <code>battery_platform_interface</code> and <code>battery_android</code>, with path dependencies between them.</p>
+      <ol>
+        <li><code>battery_platform_interface</code> (a <code>package</code>): the abstract class with token, <code>instance</code> and a default <code>getBatteryLevel</code>. Add a test proving that <code>implements</code> is rejected.</li>
+        <li><code>battery_android</code> (a <code>plugin</code> for Android): <code>implements: battery</code>, the Kotlin channel handler, and a Dart class with <code>registerWith()</code>.</li>
+        <li><code>battery</code> (a <code>package</code>): <code>default_package: battery_android</code>, the <code>Battery</code> class, and an <code>example/</code> app. Build it.</li>
+      </ol>
+      <details class="reveal"><summary>Hint</summary><p>The Kotlin side is module 02's class with a new package and channel name. The Dart side needs <code>dartPluginClass</code> in the pubspec, or <code>registerWith</code> is never called.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <p>The files are in the walkthrough above. <code>flutter analyze</code> in the two path-dependent packages warns:</p>
+<pre data-lang="text"><code>warning • Publishable packages can't have 'path' dependencies. Try adding a 'publish_to: none' entry
+          to mark the package as not for publishing or remove the path dependency • pubspec.yaml:14:5 • invalid_dependency</code></pre>
+        <p>That's expected while developing. Before publishing, each package gets a version constraint instead of a path (<code>battery_platform_interface: ^1.0.0</code>), and the packages are published in order: interface first, then implementations, then the app-facing package.</p>
+        <p class="muted">Tested with Flutter 3.50.1 on Linux, 2026-12-14: the interface tests pass (output in walkthrough step 5); the example app built with <code>flutter build apk --debug</code>, and its registrants call <code>BatteryAndroid.registerWith()</code> and register <code>BatteryAndroidPlugin</code>.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "Which package does an app put in its pubspec to use a federated plugin?",
+   "options": [
+    {
+     "t": "The app-facing package, e.g. <code>path_provider<\/code>",
+     "ok": true,
+     "why": "Endorsed platform packages come with it through <code>default_package<\/code> and its dependencies."
+    },
+    {
+     "t": "Every platform package it needs",
+     "why": "Not for endorsed implementations; that's the point of endorsing."
+    },
+    {
+     "t": "The platform interface package",
+     "why": "That's for implementers and tests, not apps."
+    }
+   ]
+  },
+  {
+   "q": "What does the token check in <code>PlatformInterface.verify<\/code> prevent?",
+   "options": [
+    {
+     "t": "Registering an implementation that <code>implements<\/code> instead of <code>extends<\/code> the interface",
+     "ok": true,
+     "why": "Only subclasses pass the private token to the base constructor. Our test: \"Platform interfaces must not be implemented with `implements`\"."
+    },
+    {
+     "t": "Two platforms registering at once",
+     "why": "The last <code>registerWith<\/code> simply wins; the token doesn't check that."
+    },
+    {
+     "t": "Calls from background isolates",
+     "why": "Unrelated to isolates."
+    }
+   ]
+  },
+  {
+   "q": "Why must implementations <code>extend<\/code> the platform interface?",
+   "options": [
+    {
+     "t": "So a method added later with a default body doesn't break them",
+     "ok": true,
+     "why": "From the README: new methods \"are not considered breaking changes\" for implementations that extend."
+    },
+    {
+     "t": "Because Dart forbids implementing abstract classes",
+     "why": "Dart allows it; the plugin system forbids it on purpose."
+    },
+    {
+     "t": "To make calls faster",
+     "why": "No speed difference."
+    }
+   ]
+  },
+  {
+   "q": "How does <code>path_provider_linux<\/code> say it belongs to <code>path_provider<\/code>?",
+   "options": [
+    {
+     "t": "<code>implements: path_provider<\/code> in its pubspec",
+     "ok": true,
+     "why": "And <code>path_provider<\/code> endorses it with <code>default_package: path_provider_linux<\/code>."
+    },
+    {
+     "t": "It's in a <code>linux/<\/code> folder of <code>path_provider<\/code>",
+     "why": "It's a separate package on pub.dev."
+    },
+    {
+     "t": "Its class name starts with PathProvider",
+     "why": "Names mean nothing to the tools."
+    }
+   ]
+  },
+  {
+   "q": "<code>bitnet_flutter_ai<\/code> picks <code>DeviceInspector<\/code>'s implementation with a conditional import, and <code>instance<\/code> is <code>final<\/code>. What can't a third party do?",
+   "options": [
+    {
+     "t": "Add support for a new platform without changing the package",
+     "ok": true,
+     "why": "Nothing can register a different implementation. With federation, they could publish their own package."
+    },
+    {
+     "t": "Call <code>health()<\/code>",
+     "why": "It's public API."
+    },
+    {
+     "t": "Use it from a background isolate",
+     "why": "The doc comment says it works from any isolate."
+    }
+   ]
+  },
+  {
+   "q": "What's the cost of <code>plugin_platform_interface<\/code> sitting unused in the package's dependencies?",
+   "options": [
+    {
+     "t": "Apps download and resolve one extra package, and readers think federation is used",
+     "ok": true,
+     "why": "Small, but real clutter; nothing in <code>lib/<\/code> imports it."
+    },
+    {
+     "t": "The app crashes at start-up",
+     "why": "An unused dependency does nothing at run time."
+    },
+    {
+     "t": "The plugin becomes federated automatically",
+     "why": "Federation comes from the pubspec keys and package split, not from a dependency."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Federated plugin = app-facing package + platform interface package + one package per platform.</li>
+        <li>The app-facing package endorses implementations with <code>default_package</code>; each implementation declares <code>implements:</code>.</li>
+        <li>Platform interfaces have a static <code>instance</code>, default bodies that throw <code>UnimplementedError</code>, and a token that only subclasses can pass.</li>
+        <li>Implementations must <code>extend</code>, so new interface methods don't break them; tests use <code>MockPlatformInterfaceMixin</code>.</li>
+        <li><code>bitnet_flutter_ai</code> uses home-grown interfaces with conditional imports instead, which is simpler when one team owns every platform. Its <code>plugin_platform_interface</code> dependency is unused.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+</body>
+</html>

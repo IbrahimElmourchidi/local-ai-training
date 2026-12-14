@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pubspec.yaml for plugins · Phase 2</title>
+<meta name="description" content="Read a plugin&#x27;s pubspec: version constraints, dependency kinds, the flutter: plugin: platforms section, path dependencies, lock files and package assets.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="01-pubspec">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">pubspec.yaml for plugins</h1>
+      <p class="subtitle">Every key of a plugin's pubspec, and what <code>flutter: plugin:</code> tells Flutter.</p>
+      <p data-module-meta><span>Prerequisites: <a href="00-package-types.html">Packages, plugins and FFI packages</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>Every plugin starts with <code>pubspec.yaml</code>. It decides which apps can install the package (SDK range), what comes along with it (dependencies), and which platforms Flutter builds for. One wrong line can break every app that uses your plugin, and <code>bitnet_flutter_ai</code>'s pubspec has a few lines that only make sense once you know the rules.</p>
+    </section>
+
+    <h2 id="anatomy">The top of a pubspec</h2>
+    <p><code>pubspec.yaml</code> is read by two tools. <strong>pub</strong> (the package manager behind <code>flutter pub get</code>) reads the name, version, SDK range and dependencies. <strong>Flutter</strong> also reads the <code>flutter:</code> section, which for a plugin says which platforms it supports. Here is the package's file, top half:</p>
+<pre data-lang="yaml" data-file="pubspec.yaml" data-hl="3,11-12,17,32-38"><code>name: bitnet_flutter_ai
+description: Run Microsoft BitNet b1.58 2B-4T locally on Android, iOS, desktop, and Web (WASM).
+version: 0.4.0-beta.1
+homepage: https://github.com/IbrahimElmourchidi/bitnet_flutter_ai
+repository: https://github.com/IbrahimElmourchidi/bitnet_flutter_ai
+issue_tracker: https://github.com/IbrahimElmourchidi/bitnet_flutter_ai/issues
+funding:
+  - https://pub.dev/publishers/utanium.org/packages
+
+environment:
+  sdk: ^3.14.0
+  flutter: "&gt;=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.3
+  path_provider: ^2.1.4
+  http: ^1.2.2
+  crypto: ^3.0.5
+  system_info2: ^4.0.0
+  plugin_platform_interface: ^2.1.8
+  path: ^1.9.1
+  meta: ^1.15.0
+  web: ^1.1.0
+  jni: ^1.1.2
+  objective_c: ^9.6.4
+  jni_flutter: ^1.0.4+1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  ffigen: ^23.0.0
+  test: ^1.25.0
+  mocktail: ^1.0.4
+  path_provider_platform_interface: ^2.1.2
+  jnigen: ^1.0.1</code></pre>
+    <table>
+      <thead><tr><th>Key</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td><code>name</code></td><td>The import name: <code>package:bitnet_flutter_ai/…</code>. Lowercase with underscores.</td></tr>
+        <tr><td><code>version</code></td><td>This release. <code>-beta.1</code> marks a pre-release: it sorts <em>before</em> <code>0.4.0</code>.</td></tr>
+        <tr><td><code>homepage</code>, <code>repository</code>, <code>issue_tracker</code>, <code>funding</code></td><td>Links shown on pub.dev.</td></tr>
+        <tr><td><code>environment</code></td><td>Which Dart SDK (and Flutter) versions the package works with. Older SDKs can't install it.</td></tr>
+        <tr><td><code>dependencies</code></td><td>Packages the code in <code>lib/</code> imports. Apps that use the package get these too.</td></tr>
+        <tr><td><code>dev_dependencies</code></td><td>Tools and test helpers for working <em>on</em> the package. Apps that use the package don't get them.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="constraints">Version constraints and the caret</h2>
+    <p>Most dependencies use a <strong>caret</strong> constraint. dart.dev: "<code>^version</code> means the range of all versions guaranteed to be backwards compatible with the given version". What "compatible" means depends on whether the version has reached 1.0:</p>
+    <table>
+      <thead><tr><th>Written</th><th>Means</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><code>http: ^1.2.2</code></td><td><code>&gt;=1.2.2 &lt;2.0.0</code></td><td>From 1.0 on, only a new <em>major</em> version may break you.</td></tr>
+        <tr><td><code>path_provider: ^2.1.4</code></td><td><code>&gt;=2.1.4 &lt;3.0.0</code></td><td>Same rule.</td></tr>
+        <tr><td><code>sdk: ^3.14.0</code></td><td><code>&gt;=3.14.0 &lt;4.0.0</code></td><td>The same caret, applied to the Dart SDK.</td></tr>
+        <tr><td><code>^0.1.2</code></td><td><code>&gt;=0.1.2 &lt;0.2.0</code></td><td>Before 1.0, the next <em>minor</em> version counts as breaking (dart.dev's own example).</td></tr>
+      </tbody>
+    </table>
+    <p><code>flutter: "&gt;=3.50.0"</code> has no caret, only a lower bound. Quotes are needed because YAML would otherwise misread <code>&gt;</code>.</p>
+    <p>Which dependency kind to use is a rule, not a taste: "If the dependency is imported from something in your <code>lib</code> or <code>bin</code> directories, it needs to be a regular dependency." The package lists <code>mocktail</code> and <code>path_provider_platform_interface</code> under <code>dev_dependencies</code>, because only its tests use them. "Dev dependencies of packages you depend on are ignored", so an app that installs <code>bitnet_flutter_ai</code> never downloads them.</p>
+
+    <h2 id="plugin-section">The <code>flutter: plugin:</code> section</h2>
+    <p>For a plugin, this is the part that matters most. Under <code>platforms:</code> each supported platform gets an entry, and the keys say how that platform is implemented:</p>
+    <table>
+      <thead><tr><th>Key</th><th>Used for</th><th>Real example</th></tr></thead>
+      <tbody>
+        <tr><td><code>pluginClass</code></td><td>A native class Flutter registers at start-up. On Android also <code>package</code>.</td><td><code>bitnet_flutter_ai</code> on Android and iOS</td></tr>
+        <tr><td><code>ffiPlugin: true</code></td><td>Build and bundle C code; register nothing (legacy FFI plugin).</td><td><code>bitnet_flutter_ai</code> on Linux</td></tr>
+        <tr><td><code>dartPluginClass</code></td><td>A Dart class whose static <code>registerWith()</code> runs before <code>main</code>.</td><td><code>path_provider_linux</code>: <code>PathProviderLinux</code></td></tr>
+        <tr><td><code>pluginClass</code> + <code>fileName</code></td><td>Web: the Dart class and the file in <code>lib/</code> that holds it.</td><td><code>app_links_web</code></td></tr>
+        <tr><td><code>default_package</code>, <code>implements</code></td><td>Federated plugins: one package per platform (module 04).</td><td><code>path_provider</code></td></tr>
+      </tbody>
+    </table>
+
+    <section class="card" data-kind="try" aria-labelledby="try">
+      <h2 id="try"><span class="card-icon" aria-hidden="true">&gt;_</span>Try it yourself: build the <code>flutter:</code> section</h2>
+      <p class="lead">Tick platforms and pick how each is implemented. The YAML uses the same keys as the real pubspecs above; it doesn't check that your classes exist.</p>
+      <div data-widget="pubspec-builder"></div>
+    </section>
+
+    <h2 id="path-deps">The example app: path dependencies</h2>
+    <p>The example app depends on the plugin through a <strong>path</strong>, not a version: "Relative paths are allowed and are considered relative to the directory containing your pubspec." So <code>path: ../</code> means "the plugin in the folder above me", and every edit you make to the plugin is used by the next <code>flutter run</code> straight away.</p>
+<pre data-lang="yaml" data-file="example/pubspec.yaml" data-hl="3,8,14"><code>name: bitnet_flutter_ai_example
+description: Demonstrates bitnet_flutter_ai — on-device BitNet b1.58 2B-4T inference.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.0
+  flutter: "&gt;=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  bitnet_flutter_ai:
+    path: ../</code></pre>
+    <ul>
+      <li><code>publish_to: 'none'</code> stops <code>dart pub publish</code> from uploading the example by accident. pub.dev refuses path dependencies anyway: "you cannot upload a package to the pub.dev site if it has any path dependencies in its pubspec."</li>
+      <li>The example says <code>flutter: "&gt;=3.24.0"</code>, but it depends on a package that needs <code>&gt;=3.50.0</code>. pub has to satisfy <em>both</em>, so on Flutter 3.24 the example would fail to resolve. The example's own line is simply out of date: harmless, but misleading to a reader.</li>
+      <li><code>dependency_overrides</code> (not used here) let a pubspec "temporarily override all references to a dependency", for example to try a fixed copy of a package from a local folder. "Only the dependency overrides in a package's own pubspec are considered", so they never leak to your users.</li>
+    </ul>
+
+    <h2 id="lockfile"><code>pubspec.lock</code>: apps vs packages</h2>
+    <p><code>flutter pub get</code> writes <code>pubspec.lock</code> with the exact version it picked for every dependency. dart.dev's advice differs by kind of project:</p>
+    <ul>
+      <li>"For application packages, we recommend that you commit the <code>pubspec.lock</code> file." Everyone building the app then gets the same versions.</li>
+      <li>"For regular packages, don't commit the <code>pubspec.lock</code> file." Your users' apps resolve their own versions anyway, so your lock file would only hide problems with newer versions.</li>
+    </ul>
+    <p>The package follows both rules: its root <code>.gitignore</code> lists <code>/pubspec.lock</code>, while <code>example/pubspec.lock</code> (an app) is committed.</p>
+
+    <h2 id="assets">Assets in a package</h2>
+    <p>A Flutter package can ship files (images, data) as <strong>assets</strong>. Listed in the package's pubspec, they're bundled into every app that uses it, under a <code>packages/&lt;package_name&gt;/</code> prefix, for example <code>AssetImage('icons/heart.png', package: 'my_icons')</code>. That prefix is exactly why <code>bitnet_flutter_ai</code> does <em>not</em> list its web scripts as assets. The comment under its <code>flutter:</code> section explains it:</p>
+<pre data-lang="yaml" data-file="pubspec.yaml" data-hl="11-16"><code>flutter:
+  plugin:
+    platforms:
+      android:
+        package: org.utanium.bitnet_flutter_ai
+        pluginClass: BitnetFlutterAiPlugin
+      ios:
+        pluginClass: BitnetFlutterAiPlugin
+      linux:
+        ffiPlugin: true
+  # NOTE: web/coi_service_worker.js, bitnet_glue.js and bitnet_worker.js are
+  # deliberately NOT declared as Flutter assets. A package asset resolves to
+  # assets/packages/bitnet_flutter_ai/web/&lt;file&gt;, not the site root, so a service
+  # worker registered from there could never claim the scope index.html needs —
+  # and it would be bundled into every Android/iOS build for nothing. Consumers
+  # copy these into their own web/ directory (see "Web Setup" in README.md).</code></pre>
+    <p>A service worker only controls pages at or below the URL it was loaded from (Phase 5). From <code>assets/packages/bitnet_flutter_ai/web/</code> it could never control the app's <code>index.html</code>, and as an asset the file would also be copied into every phone build. So the README tells app developers to copy the files themselves.</p>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>Four things to notice in the two pubspecs you've just read:</p>
+      <ol class="notice">
+        <li><code>environment</code> sets both a Dart and a Flutter minimum (Phase 1 appendix A1 explains why 3.14 / 3.50).</li>
+        <li><code>dependencies</code> includes <code>jni</code>, <code>objective_c</code> and <code>ffi</code>: the interop packages that replace platform channels (module 02, Phase 3).</li>
+        <li><code>plugin_platform_interface</code> is a dependency, but nothing in <code>lib/</code> imports it (module 04 discusses this).</li>
+        <li>The <code>flutter:</code> section uses two different styles: <code>pluginClass</code> for Android/iOS, <code>ffiPlugin</code> for Linux, and no <code>web:</code> entry at all. The web build is picked by conditional imports (Phase 1 module 06).</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Putting a package that <code>lib/</code> imports under <code>dev_dependencies</code>.<span class="fix">Your own tests pass, but apps that use your package fail to compile. If <code>lib/</code> or <code>bin/</code> imports it, it's a regular dependency.</span></li>
+        <li>Writing <code>flutter: &gt;=3.50.0</code> without quotes.<span class="fix">Quote ranges that start with <code>&gt;</code> or <code>&lt;</code>: <code>"&gt;=3.50.0"</code>.</span></li>
+        <li>Committing the plugin's own <code>pubspec.lock</code>.<span class="fix">Commit lock files for apps (like <code>example/</code>), not for packages.</span></li>
+        <li>Running <code>flutter create --platforms=linux .</code> and expecting the pubspec to change.<span class="fix">In Flutter 3.50.1 it only creates the folders and prints "You need to update ./pubspec.yaml". Add the platform entry yourself (exercise below).</span></li>
+        <li>Declaring files as package assets when they must be served from a fixed URL (service workers) or used only on one platform.<span class="fix">Ship them another way, as the package does with its web scripts, and document the copy step.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Start with an Android-only plugin and add iOS and Linux to it.</p>
+<pre data-lang="bash"><code>flutter create --template=plugin --platforms=android --org com.example battery
+cd battery
+flutter create --template=plugin --platforms=linux,ios --org com.example .</code></pre>
+      <ol>
+        <li>Which new folders appear? Did <code>pubspec.yaml</code> change? Read the last lines the command prints.</li>
+        <li>Add the <code>ios</code> and <code>linux</code> entries to <code>flutter: plugin: platforms:</code>, using the class name from the Android entry.</li>
+        <li>Run <code>flutter pub get</code>, then open <code>example/linux/flutter/generated_plugin_registrant.cc</code>. What's in <code>fl_register_plugins</code> now?</li>
+      </ol>
+      <details class="reveal"><summary>Hint</summary><p>Linux plugin classes are C++, but the pubspec still uses the PascalCase <code>pluginClass</code> name: <code>BatteryPlugin</code>.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <p>1. <code>ios/</code> and <code>linux/</code> (and the example app's platform folders) are created, but the pubspec is unchanged. The command ends with:</p>
+<pre data-lang="text"><code>You need to update ./pubspec.yaml to support macos.
+To add platforms, run `flutter create -t plugin --platforms &lt;platforms&gt; .` under .,
+then update pigeon/messages.dart and pubspec.yaml to include the new platforms.
+For more information, see https://flutter.dev/to/pubspec-plugin-platforms.</code></pre>
+        <p class="muted">(This is from adding <code>macos</code> to the same plugin afterwards; adding <code>linux,ios</code> ended with the same last three lines.)</p>
+        <p>2. The platforms section:</p>
+<pre data-lang="yaml"><code>  plugin:
+    platforms:
+      android:
+        package: com.example.battery
+        pluginClass: BatteryPlugin
+      ios:
+        pluginClass: BatteryPlugin
+      linux:
+        pluginClass: BatteryPlugin</code></pre>
+        <p>3. After <code>flutter pub get</code>, the Linux registrant registers the plugin (compare the empty one in <code>bitnet_flutter_ai</code>'s example, module 00):</p>
+<pre data-lang="cpp"><code>#include "generated_plugin_registrant.h"
+
+#include &lt;battery/battery_plugin.h&gt;
+
+void fl_register_plugins(FlPluginRegistry* registry) {
+  g_autoptr(FlPluginRegistrar) battery_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "BatteryPlugin");
+  battery_plugin_register_with_registrar(battery_registrar);
+}</code></pre>
+        <p class="muted">Tested with Flutter 3.50.1 on Linux, 2026-12-14. The template also tells you to update <code>pigeon/messages.dart</code> for new platforms (module 03).</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "A package depends on <code>http: ^1.2.2<\/code>. Which version can pub pick?",
+   "options": [
+    {
+     "t": "1.6.0",
+     "ok": true,
+     "why": "<code>^1.2.2<\/code> means <code>&gt;=1.2.2 &lt;2.0.0<\/code>. (The package's example app resolves http 1.6.0.)"
+    },
+    {
+     "t": "2.0.0",
+     "why": "A new major version may break the API, so the caret stops before it."
+    },
+    {
+     "t": "1.2.1",
+     "why": "The caret's lower bound is the version written: 1.2.2."
+    }
+   ]
+  },
+  {
+   "q": "What range does <code>^0.4.0<\/code> allow?",
+   "options": [
+    {
+     "t": "<code>&gt;=0.4.0 &lt;1.0.0<\/code>",
+     "why": "Before 1.0 the caret is stricter: a new minor version counts as breaking."
+    },
+    {
+     "t": "<code>&gt;=0.4.0 &lt;0.5.0<\/code>",
+     "ok": true,
+     "why": "dart.dev: before 1.0, the range ends at the next minor version (<code>^0.1.2<\/code> = <code>&gt;=0.1.2 &lt;0.2.0<\/code>)."
+    },
+    {
+     "t": "Exactly 0.4.0",
+     "why": "That would be written <code>0.4.0<\/code>, without a caret."
+    }
+   ]
+  },
+  {
+   "q": "Your plugin's tests use <code>mocktail<\/code>; <code>lib/<\/code> never imports it. Where does it go?",
+   "options": [
+    {
+     "t": "<code>dependencies<\/code>",
+     "why": "It would then be downloaded by every app that uses your plugin, for nothing."
+    },
+    {
+     "t": "<code>dev_dependencies<\/code>",
+     "ok": true,
+     "why": "Only for working on the package. Apps that depend on you ignore your dev dependencies (the package does exactly this)."
+    },
+    {
+     "t": "<code>dependency_overrides<\/code>",
+     "why": "Overrides force a version; they don't add a dependency for tests."
+    }
+   ]
+  },
+  {
+   "q": "What does <code>ffiPlugin: true<\/code> change compared with <code>pluginClass: X<\/code>?",
+   "options": [
+    {
+     "t": "Nothing is registered at start-up; the platform's build compiles and bundles the C code",
+     "ok": true,
+     "why": "Exactly what the empty Linux registrant of the package showed."
+    },
+    {
+     "t": "The plugin runs on a background isolate",
+     "why": "Threads and isolates are up to your Dart code, not this key."
+    },
+    {
+     "t": "Dart registers the class instead of Kotlin/Swift",
+     "why": "That's <code>dartPluginClass<\/code>."
+    }
+   ]
+  },
+  {
+   "q": "Should a plugin's repository commit its root <code>pubspec.lock<\/code>?",
+   "options": [
+    {
+     "t": "Yes, always",
+     "why": "dart.dev: \"For regular packages, don't commit the pubspec.lock file.\""
+    },
+    {
+     "t": "No; but the example app's lock file can be committed",
+     "ok": true,
+     "why": "The example is an app, and apps commit their lock file. That's what the package does."
+    },
+    {
+     "t": "Only before publishing",
+     "why": "The lock file isn't used by people who depend on you, so it doesn't matter for publishing."
+    }
+   ]
+  },
+  {
+   "q": "Why doesn't the package list its web JavaScript files as Flutter assets?",
+   "options": [
+    {
+     "t": "Assets can't contain JavaScript",
+     "why": "Any file can be an asset."
+    },
+    {
+     "t": "A package asset is served from <code>assets/packages/bitnet_flutter_ai/web/…<\/code>, where a service worker can't control the app's page, and it would be bundled into phone builds too",
+     "ok": true,
+     "why": "That's the pubspec comment, nearly word for word."
+    },
+    {
+     "t": "Web plugins can't have assets",
+     "why": "They can; the problem is the URL the file ends up at."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>pub reads name, version, <code>environment</code> and dependencies; Flutter also reads <code>flutter: plugin: platforms:</code>.</li>
+        <li><code>^x.y.z</code> allows compatible versions: up to the next major from 1.0, up to the next minor before 1.0.</li>
+        <li>Imported from <code>lib/</code> → <code>dependencies</code>; only for tests and tools → <code>dev_dependencies</code>.</li>
+        <li>Per platform: <code>pluginClass</code> (native class), <code>ffiPlugin</code> (C only), <code>dartPluginClass</code> (Dart), web <code>pluginClass</code> + <code>fileName</code>.</li>
+        <li>The example app uses <code>path: ../</code>; commit lock files for apps, not for packages.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/pubspec-builder.js"></script>
+</body>
+</html>

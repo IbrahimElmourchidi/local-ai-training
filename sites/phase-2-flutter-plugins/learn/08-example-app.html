@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The example app and testing plugins · Phase 2</title>
+<meta name="description" content="The example app&#x27;s role, unit tests without plugins (MissingPluginException), fake platform implementations with MockPlatformInterfaceMixin, MockClient for HTTP, and integration tests with integration_test.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="08-example-app">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">The example app and testing plugins</h1>
+      <p class="subtitle">Unit tests with fakes on your computer, integration tests on a device.</p>
+      <p data-module-meta><span>Prerequisites: <a href="04-federated.html">Federated plugins</a>, <a href="06-downloads.html">downloads</a>; Phase 1 <a href="../../phase-1-dart-foundations/learn/09-testing-basics.html">testing basics</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>A plugin runs on platforms you may not all have on your desk (this one: Android, iOS, Linux and the web), and its most important code (downloads, retries, hash checks) handles failures that rarely happen on demand. Tests are how you know it works anyway. This module shows how <code>bitnet_flutter_ai</code> tests its cache on your computer in milliseconds, and its native parts on a real phone.</p>
+    </section>
+
+    <h2 id="example">The example app: your package's first user</h2>
+    <p>Every plugin template creates an <code>example/</code> folder holding a complete Flutter app that depends on the package. It's where you run the plugin on a real device while you build it, what other developers read to learn the API, and the home of the tests that need a device. Its <code>pubspec.yaml</code> shows the setup:</p>
+<pre data-lang="yaml" data-file="example/pubspec.yaml" data-hl="3,14,21-22"><code>name: bitnet_flutter_ai_example
+description: Demonstrates bitnet_flutter_ai — on-device BitNet b1.58 2B-4T inference.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.0
+  flutter: "&gt;=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  bitnet_flutter_ai:
+    path: ../
+  material_ui: ^1.11.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter</code></pre>
+    <ul>
+      <li><code>publish_to: 'none'</code>: the example is never published on its own (module 01).</li>
+      <li><code>path: ../</code>: it uses the package from the parent folder, so every change you make is in the example at the next run, without publishing.</li>
+      <li><code>integration_test</code> comes from the Flutter SDK, like <code>flutter_test</code>.</li>
+    </ul>
+
+    <h2 id="layers">Two kinds of tests for a plugin</h2>
+    <table>
+      <thead><tr><th></th><th>Unit tests</th><th>Integration tests</th></tr></thead>
+      <tbody>
+        <tr><td>Folder</td><td>the package's <code>test/</code></td><td><code>example/integration_test/</code></td></tr>
+        <tr><td>Command</td><td><code>flutter test</code></td><td><code>flutter test integration_test/&lt;file&gt;.dart -d &lt;device&gt;</code></td></tr>
+        <tr><td>Runs on</td><td>your computer, in a Dart VM, in seconds</td><td>a phone, an emulator or a desktop, inside the built example app</td></tr>
+        <tr><td>Native code</td><td>none: no plugin is registered</td><td>the real plugins, real files, real hardware</td></tr>
+        <tr><td>Use for</td><td>your Dart logic: every branch, error and edge case</td><td>the parts that only exist on a device: native calls, real paths, loading the model</td></tr>
+      </tbody>
+    </table>
+    <p>Most tests should be unit tests: fast, run on every change, and able to fake a failure that a real server rarely produces. Integration tests then check that the real pieces fit together.</p>
+
+    <h2 id="no-plugins">Unit tests have no plugins: two errors you'll meet</h2>
+    <p>Code under test that calls <code>path_provider</code> fails, because <code>flutter test</code> doesn't start an app and so registers no plugin. We ran this test:</p>
+<pre data-lang="dart" data-file="model_store/test/no_fake_test.dart"><code>import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider/path_provider.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('path_provider without a fake', () async {
+    print(await getApplicationSupportDirectory());
+  });
+}</code></pre>
+    <p>Without the <code>ensureInitialized</code> line, it fails before any plugin is involved, because the channel needs the Flutter binding:</p>
+<pre data-lang="text"><code>  Binding has not yet been initialized.
+  The "instance" getter on the ServicesBinding binding mixin is only available once that binding has been initialized.</code></pre>
+    <p>With it, the call reaches the default implementation, <code>MethodChannelPathProvider</code>, and nobody answers the channel:</p>
+<pre data-lang="text"><code>00:00 +0 -1: path_provider without a fake [E]
+  MissingPluginException(No implementation found for method getApplicationSupportDirectory on channel plugins.flutter.io/path_provider)</code></pre>
+    <p>The fix isn't a real plugin; it's a <strong>fake</strong>. A federated plugin has a replaceable <code>instance</code> (module 04), so a test can install its own implementation that returns a temporary folder.</p>
+
+    <h2 id="fakes">Faking the platform and the network</h2>
+    <ul>
+      <li><strong>The platform:</strong> a class that <code>extends Fake</code> (from <code>flutter_test</code>; every method you don't override throws), mixes in <code>MockPlatformInterfaceMixin</code> (so <code>PlatformInterface.verify</code> accepts it even though it <code>implements</code> the interface, module 04) and overrides only what your code calls. Set it in <code>setUp</code>.</li>
+      <li><strong>The network:</strong> <code>MockClient</code> from <code>package:http/testing.dart</code> takes a function from request to response. No server and no network, and you can return any status or headers, even a broken <code>206</code>. That only works if your code accepts an <code>http.Client</code> parameter instead of creating one inside, which is why <code>ensureModel</code> has an optional <code>client</code>.</li>
+      <li><strong>A MethodChannel plugin</strong> (module 02) is faked one level lower: <code>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, handler)</code> answers the channel's calls in the test.</li>
+    </ul>
+
+    <h2 id="integration">Integration tests on a device</h2>
+    <p>An integration test is a <code>testWidgets</code> test in <code>example/integration_test/</code> whose <code>main</code> first calls <code>IntegrationTestWidgetsFlutterBinding.ensureInitialized()</code>. <code>flutter test integration_test/… -d &lt;device&gt;</code> builds the example app with the test inside, installs it on the device and runs it there. Everything is real: the registrant from module 01, the native libraries and the platform's folders. That makes these tests slow and dependent on the device, so they check what unit tests can't, and skip politely when something they need, like a 1.19 GB model, isn't there.</p>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p>The unit tests in <code>test/model_cache_test.dart</code> fake the platform with a temporary folder:</p>
+<pre data-lang="dart" data-file="test/model_cache_test.dart" data-hl="1-3,8"><code>class _FakePathProvider extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  final String _basePath;
+  _FakePathProvider(this._basePath);
+
+  @override
+  Future&lt;String?&gt; getApplicationSupportPath() async =&gt; _basePath;</code></pre>
+<pre data-lang="dart" data-file="test/model_cache_test.dart" data-hl="3"><code>  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('bitnet_cache_test_');
+    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+  });
+
+  tearDown(() async {
+    await tempDir.delete(recursive: true);
+  });</code></pre>
+      <p>…and fake the server with <code>MockClient</code> to check that a resume sends the right header:</p>
+<pre data-lang="dart" data-file="test/model_cache_test.dart" data-hl="11-12,15-16,30"><code>  test('ensureModel sends Range header when .part file exists', () async {
+    final fullBytes = [0, 1, 2, 3, 4, 5];
+    final model = _modelForBytes(fullBytes);
+
+    // Pre-create a partial file with the first 3 bytes.
+    final partFile = File(p.join(
+      tempDir.path,
+      'bitnet_flutter_ai',
+      '${model.ggufFileName}.part',
+    ));
+    await partFile.parent.create(recursive: true);
+    await partFile.writeAsBytes(fullBytes.sublist(0, 3));
+
+    String? rangeHeader;
+    final client = MockClient((request) async {
+      rangeHeader = request.headers['range'];
+      return http.Response.bytes(
+        fullBytes.sublist(3), // remaining bytes
+        206,
+        headers: {'content-length': '3'},
+      );
+    });
+
+    await ModelCache.ensureModel(
+      model,
+      onProgress: (_) {},
+      client: client,
+    );
+
+    expect(rangeHeader, 'bytes=3-');
+  });</code></pre>
+      <p>On a device, <code>example/integration_test/on_device_test.dart</code> checks what only a device has:</p>
+<pre data-lang="dart" data-file="example/integration_test/on_device_test.dart" data-hl="3,13,16-17,26,30-31"><code>// On-device checks for the native interop and the inference stack.
+//
+//   flutter test integration_test/on_device_test.dart -d &lt;device&gt;
+//
+// The inference test needs the BitNet 2B-4T GGUF already in the model cache
+// (it is skipped otherwise). To pre-seed it without a download:
+//   adb push ggml-model-i2_s.gguf /data/local/tmp/
+//   adb shell run-as &lt;applicationId&gt; sh -c \
+//     'mkdir -p no_backup/bitnet_flutter_ai &amp;&amp; \
+//      cp /data/local/tmp/ggml-model-i2_s.gguf no_backup/bitnet_flutter_ai/'
+// …
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // …
+  testWidgets('device queries work from a background isolate', (_) async {
+    // Impossible with the old MethodChannel; fine with direct interop.
+    final total = await Isolate.run(
+        () =&gt; DeviceInspector.instance.totalPhysicalRamBytes());
+    expect(total, greaterThan(512 &lt;&lt; 20));
+  });
+
+  testWidgets('models are stored outside device backups', (_) async {
+    final path = await ModelCache.modelPath(BitNetCatalog.defaultModel);
+    // ignore: avoid_print
+    print('model path: $path');
+    if (Platform.isAndroid) expect(path, contains('/no_backup/'));
+  });
+
+  testWidgets('loads the model and extracts a transaction', (_) async {
+    if (!await ModelCache.isCached(BitNetCatalog.defaultModel)) {
+      markTestSkipped('model not in cache');
+      return;
+    }</code></pre>
+      <p>And <code>app_flow_test.dart</code> drives the real example app like a user would:</p>
+<pre data-lang="dart" data-file="example/integration_test/app_flow_test.dart" data-hl="3-6,10-11"><code>  testWidgets('load → extract shows a parsed expense with confidence',
+      (tester) async {
+    if (!await ModelCache.isCached(BitNetCatalog.defaultModel)) {
+      markTestSkipped('model not in cache');
+      return;
+    }
+    await tester.pumpWidget(const BitNetExampleApp());
+    await _pumpUntil(tester, find.text('Device health'));
+    // …
+    await tester.tap(find.text('Load model'));
+    await _pumpUntil(tester, find.text('Engine ready — switch tabs to use it.'));</code></pre>
+      <h3 id="package-notice">What to notice</h3>
+      <ol class="notice">
+        <li>The unit tests use the real <code>ModelCache</code> and real files in a temp folder; only the two edges (platform and network) are fake. The fake model's digest is computed from the test bytes, so the real SHA-256 check runs too.</li>
+        <li>"Impossible with the old MethodChannel; fine with direct interop.": a channel can't be used from a background isolate without extra setup (module 02), but the package's direct native calls can, and this test proves it on a device.</li>
+        <li>"models are stored outside device backups" checks module 05's decision where it matters: on an Android device, the path must contain <code>/no_backup/</code>.</li>
+        <li>Tests that need the model call <code>markTestSkipped</code> when it's missing, instead of failing or downloading 1.19 GB. The comment at the top shows how to copy the model onto the device with <code>adb</code> instead.</li>
+        <li>The example's <code>flutter: ">=3.24.0"</code> is lower than the package's own <code>">=3.50.0"</code>. That's harmless: pub must satisfy every constraint, so the package's bound wins. It's still worth keeping the two in step.</li>
+      </ol>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Calling <code>path_provider</code> in a unit test and expecting a real folder.<span class="fix"><code>flutter test</code> registers no plugins: you get <code>MissingPluginException</code>. Install a fake <code>PathProviderPlatform.instance</code> in <code>setUp</code>.</span></li>
+        <li>Writing the fake with <code>implements</code> only.<span class="fix">Add <code>with MockPlatformInterfaceMixin</code>, or <code>PlatformInterface.verify</code> throws.</span></li>
+        <li>Creating <code>http.Client()</code> inside the function.<span class="fix">Accept an optional client, so tests can pass a <code>MockClient</code>; close it only if you created it.</span></li>
+        <li>Testing download errors against a real server.<span class="fix"><code>MockClient</code> returns any status or header on demand: 503, 416, a wrong <code>Content-Range</code>.</span></li>
+        <li>Only integration tests.<span class="fix">They need a device and minutes per run. Put the logic under unit tests; keep integration tests for what's native.</span></li>
+        <li>An integration test that downloads the model.<span class="fix">Skip with <code>markTestSkipped</code> when it's not there, and document how to pre-load it.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Create a Flutter package <code>model_store</code> (<code>flutter create --template=package model_store</code>) with <code>http</code>, <code>path</code> and <code>path_provider</code>, plus <code>path_provider_platform_interface</code> and <code>plugin_platform_interface</code> as dev dependencies. Put module 06's downloader in <code>lib/downloader.dart</code>. Write a <code>ModelStore</code> class that keeps files in <code>&lt;application support&gt;/models</code> and downloads missing ones. Then write three unit tests: a fresh download lands in the right folder, a <code>.part</code> is resumed with a Range request, and a 503 throws <code>DownloadFailed</code> and leaves no model file.</p>
+      <details class="reveal"><summary>Hint</summary><p><code>flutter pub add http path path_provider</code>, then <code>flutter pub add dev:path_provider_platform_interface dev:plugin_platform_interface</code>. <code>http.Response.bytes([1, 2, 3], 200)</code> builds a fake answer. Use <code>expectLater(future, throwsA(isA&lt;DownloadFailed&gt;()))</code> for the error case.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+<pre data-lang="dart" data-file="model_store/lib/model_store.dart"><code>import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'downloader.dart';
+
+export 'downloader.dart' show DownloadFailed;
+
+/// Keeps downloaded models in `&lt;application support&gt;/models`.
+class ModelStore {
+  ModelStore({this.client});
+
+  /// The HTTP client to use; tests pass a MockClient.
+  final http.Client? client;
+
+  Future&lt;File&gt; fileFor(String name) async {
+    final support = await getApplicationSupportDirectory();
+    return File(p.join(support.path, 'models', name));
+  }
+
+  /// Returns the local file, downloading it first if needed.
+  Future&lt;File&gt; ensure(String name, Uri url) async {
+    final file = await fileFor(name);
+    if (file.existsSync()) return file;
+    await file.parent.create(recursive: true);
+    await download(url, file, onProgress: (_) {}, client: client);
+    return file;
+  }
+}</code></pre>
+<pre data-lang="dart" data-file="model_store/test/model_store_test.dart"><code>import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:model_store/model_store.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+/// Answers path_provider's questions with a temporary folder.
+class FakePathProvider extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  FakePathProvider(this.root);
+  final String root;
+
+  @override
+  Future&lt;String?&gt; getApplicationSupportPath() async =&gt; root;
+}
+
+void main() {
+  late Directory root;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('store_test_');
+    PathProviderPlatform.instance = FakePathProvider(root.path);
+  });
+
+  tearDown(() =&gt; root.delete(recursive: true));
+
+  test('downloads into application support/models', () async {
+    final client = MockClient((_) async =&gt; http.Response.bytes([1, 2, 3], 200));
+    final file = await ModelStore(client: client)
+        .ensure('m.bin', Uri.parse('https://example.test/m.bin'));
+    expect(file.path, '${root.path}/models/m.bin');
+    expect(file.readAsBytesSync(), [1, 2, 3]);
+  });
+
+  test('resumes a .part file with a Range request', () async {
+    final part = File('${root.path}/models/m.bin.part');
+    await part.create(recursive: true);
+    await part.writeAsBytes([1, 2]);
+    String? range;
+    final client = MockClient((req) async {
+      range = req.headers['range'];
+      return http.Response.bytes([3], 206,
+          headers: {'content-range': 'bytes 2-2/3'});
+    });
+    final file = await ModelStore(client: client)
+        .ensure('m.bin', Uri.parse('https://example.test/m.bin'));
+    expect(range, 'bytes=2-');
+    expect(file.readAsBytesSync(), [1, 2, 3]);
+  });
+
+  test('a server error keeps nothing but throws DownloadFailed', () async {
+    final client = MockClient((_) async =&gt; http.Response('busy', 503));
+    await expectLater(
+      ModelStore(client: client).ensure('m.bin', Uri.parse('https://example.test/m.bin')),
+      throwsA(isA&lt;DownloadFailed&gt;()),
+    );
+    expect(File('${root.path}/models/m.bin').existsSync(), isFalse);
+  });
+}</code></pre>
+<pre data-lang="text"><code>00:00 +0: downloads into application support/models
+00:00 +1: resumes a .part file with a Range request
+00:00 +2: a server error keeps nothing but throws DownloadFailed
+00:00 +3: All tests passed!</code></pre>
+        <p>No device and no network: the three tests take less than a second. <code>flutter analyze</code> reports no issues.</p>
+        <p class="muted">Tested with Flutter 3.50.1 (Dart 3.14.0), http 1.7.0 and path_provider 2.1.6 on Linux.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "A unit test calls <code>getApplicationSupportDirectory()<\/code> after <code>TestWidgetsFlutterBinding.ensureInitialized()<\/code>. What happens?",
+   "options": [
+    {
+     "t": "It returns the real folder of your computer",
+     "why": "<code>flutter test<\/code> registers no plugin, so the Linux implementation isn't installed either."
+    },
+    {
+     "t": "<code>MissingPluginException<\/code>: no implementation on channel <code>plugins.flutter.io/path_provider<\/code>",
+     "ok": true,
+     "why": "That's what our run printed. Install a fake <code>PathProviderPlatform.instance<\/code>."
+    },
+    {
+     "t": "It returns <code>null<\/code>",
+     "why": "It throws."
+    }
+   ]
+  },
+  {
+   "q": "Why does the fake path provider mix in <code>MockPlatformInterfaceMixin<\/code>?",
+   "options": [
+    {
+     "t": "It makes the fake faster",
+     "why": "It has no effect on speed."
+    },
+    {
+     "t": "<code>PlatformInterface.verify<\/code> rejects classes that use <code>implements<\/code>, except test classes with this mixin",
+     "ok": true,
+     "why": "Module 04: the token check, with an exception for mocks."
+    },
+    {
+     "t": "It's required by <code>Fake<\/code>",
+     "why": "<code>Fake<\/code> works without it; <code>verify<\/code> doesn't."
+    }
+   ]
+  },
+  {
+   "q": "How do the package's tests make the download code see a <code>206<\/code> answer?",
+   "options": [
+    {
+     "t": "They start a local HTTP server",
+     "why": "Possible (module 06's exercise did), but the package uses something lighter."
+    },
+    {
+     "t": "They pass a <code>MockClient<\/code> to <code>ensureModel(client: …)<\/code>",
+     "ok": true,
+     "why": "<code>MockClient<\/code> from <code>package:http/testing.dart<\/code> returns any response."
+    },
+    {
+     "t": "They download from Hugging Face",
+     "why": "Unit tests don't use the network."
+    }
+   ]
+  },
+  {
+   "q": "Which check belongs in an integration test rather than a unit test?",
+   "options": [
+    {
+     "t": "A 416 answer promotes the <code>.part<\/code>",
+     "why": "Pure Dart logic: a unit test with <code>MockClient<\/code>."
+    },
+    {
+     "t": "On a real Android device, the model path contains <code>/no_backup/<\/code>",
+     "ok": true,
+     "why": "Only a device has the real <code>getNoBackupFilesDir()<\/code>."
+    },
+    {
+     "t": "A wrong SHA-256 deletes the file",
+     "why": "Also logic, covered by the unit tests."
+    }
+   ]
+  },
+  {
+   "q": "What does <code>path: ../<\/code> in <code>example/pubspec.yaml<\/code> do?",
+   "options": [
+    {
+     "t": "Uses the package from the parent folder, so local changes show up in the example at once",
+     "ok": true,
+     "why": "No publishing needed while you work."
+    },
+    {
+     "t": "Publishes the example together with the package",
+     "why": "<code>publish_to: 'none'<\/code> keeps it unpublished."
+    },
+    {
+     "t": "Copies the package into the example",
+     "why": "Pub refers to the folder; nothing is copied."
+    }
+   ]
+  },
+  {
+   "q": "An integration test needs the 1.19 GB model, and it isn't on the device. What does the package's test do?",
+   "options": [
+    {
+     "t": "Downloads it",
+     "why": "That would make each run take as long as the download."
+    },
+    {
+     "t": "Fails",
+     "why": "A missing model isn't a bug in the code."
+    },
+    {
+     "t": "Calls <code>markTestSkipped('model not in cache')<\/code> and returns",
+     "ok": true,
+     "why": "And the file's comment shows how to copy the model to the device with <code>adb<\/code>."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li><code>example/</code> is a real app using the package via <code>path: ../</code>; it's never published.</li>
+        <li>Unit tests (<code>test/</code>, <code>flutter test</code>) run on your computer with no plugins; integration tests (<code>example/integration_test/</code>, <code>-d &lt;device&gt;</code>) run in the real app.</li>
+        <li>Fake the platform with a <code>Fake</code> + <code>MockPlatformInterfaceMixin</code> instance, and the network with <code>MockClient</code>.</li>
+        <li>Design for tests: accept an optional <code>http.Client</code>.</li>
+        <li>Integration tests check what's native and skip when a big asset is missing.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+
+</body>
+</html>

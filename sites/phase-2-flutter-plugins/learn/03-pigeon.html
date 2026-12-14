@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type-safe channels with Pigeon · Phase 2</title>
+<meta name="description" content="Pigeon: write a channel API once in Dart and generate type-safe Dart and Kotlin/Swift code; what the generated code does and how errors arrive.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/core/core.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="learn" data-module="03-pigeon">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+
+    <header class="module-head">
+      <h1 id="top">Type-safe channels with Pigeon</h1>
+      <p class="subtitle">Define the API once, generate both sides.</p>
+      <p data-module-meta><span>Prerequisites: <a href="02-platform-channels.html">Platform channels</a></span></p>
+    </header>
+
+    <section class="card" data-kind="why" aria-labelledby="why">
+      <h2 id="why">Why this matters</h2>
+      <p>In Flutter 3.50 a new plugin starts with Pigeon-generated files, so you'll meet them on day one. Pigeon takes away the two worst parts of hand-written channels, mismatched names and hand-converted data, but not their cost. Seeing exactly what it generates tells you when it's the right tool, and why <code>bitnet_flutter_ai</code> uses a different kind of generator.</p>
+    </section>
+
+    <h2 id="what">One description, generated code on both sides</h2>
+    <p>Module 02's channel had two weak spots: the method name and the value types were only strings and casts, written twice, in two languages. <a class="term" href="../glossary.html#term-pigeon">Pigeon</a> fixes that with code generation. You write the API once as an abstract Dart class, and Pigeon writes the matching Dart, Kotlin, Swift (and more) code, including the channel names and the conversion of your data classes. The Flutter docs recommend it for new projects, and the Flutter 3.50 <code>plugin</code> template already uses it (module 00).</p>
+    <table>
+      <thead><tr><th>Annotation</th><th>Implemented by</th><th>Called by</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>@HostApi()</code></td><td>The platform (Kotlin, Swift …)</td><td>Dart</td><td><code>getBatteryLevel()</code></td></tr>
+        <tr><td><code>@FlutterApi()</code></td><td>Dart</td><td>The platform</td><td>"the battery is low" pushed from Kotlin</td></tr>
+      </tbody>
+    </table>
+    <p>In the words of Pigeon's README: "APIs should be defined as an <code>abstract class</code> with either <code>@HostApi()</code> or <code>@FlutterApi()</code> as metadata", and you run it with "<code>flutter pub get</code> then <code>dart run pigeon</code> with suitable arguments". Pigeon is a <strong>dev dependency</strong>: it runs on your machine, and the generated files are committed and shipped. The 3.50.1 template pins <code>pigeon: ^29.0.1</code> (it resolved 29.2.0 for us); pub.dev's newest was 30.0.4 when we checked.</p>
+
+    <section class="card" data-kind="walkthrough" aria-labelledby="walkthrough">
+      <h2 id="walkthrough"><span class="card-icon" aria-hidden="true">▶</span>Guided walkthrough: adding <code>getBatteryLevel</code> with Pigeon</h2>
+      <p class="lead">Every file is real: the plugin template from Flutter 3.50.1, our one added method, and Pigeon 29.2.0's output, trimmed where marked.</p>
+      <div data-stepper="code-steps">
+        <ol class="steps">
+          <li data-state='{&quot;file&quot;: &quot;pigeon/messages.dart&quot;, &quot;code&quot;: &quot;import &#x27;package:pigeon/pigeon.dart&#x27;;\n\n@ConfigurePigeon(\n  PigeonOptions(\n    dartPackageName: &#x27;battery_pigeon&#x27;,\n    dartOut: &#x27;lib/src/messages.g.dart&#x27;,\n    kotlinOut:\n        &#x27;android/src/main/kotlin/com/example/battery_pigeon/Messages.g.kt&#x27;,\n    kotlinOptions: KotlinOptions(package: &#x27;com.example.battery_pigeon&#x27;),\n  ),\n)\n@HostApi()\nabstract class BatteryPigeonPluginApi {\n  /// Returns the system version of the host platform.\n  String getPlatformVersion();\n\n  /// Returns the battery level in percent.\n  int getBatteryLevel();\n}&quot;, &quot;hl&quot;: &quot;13,18-19&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;}'>You describe the API <strong>once</strong>, in Dart, in <code>pigeon/messages.dart</code>. <code>@HostApi()</code> means the host platform (Kotlin here) implements it and Dart calls it. We added one method, <code>getBatteryLevel</code>, to the file the template created.</li>
+          <li data-state='{&quot;file&quot;: &quot;terminal&quot;, &quot;lang&quot;: &quot;bash&quot;, &quot;code&quot;: &quot;dart run pigeon --input pigeon/messages.dart&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;}'>Run the generator. It printed nothing, and rewrote every output file named in <code>@ConfigurePigeon</code>: <code>lib/src/messages.g.dart</code> and <code>Messages.g.kt</code>. (A plugin created for more platforms lists more outputs, such as the Swift and Linux files in module 00's <code>my_plugin</code>.)</li>
+          <li data-state='{&quot;file&quot;: &quot;lib/src/messages.g.dart (generated)&quot;, &quot;code&quot;: &quot;Future&lt;int&gt; getBatteryLevel() async {\n  final pigeonVar_channelName = &#x27;dev.flutter.pigeon.battery_pigeon.BatteryPigeonPluginApi.getBatteryLevel$pigeonVar_messageChannelSuffix&#x27;;\n  final pigeonVar_channel = BasicMessageChannel&lt;Object?&gt;(\n    pigeonVar_channelName,\n    pigeonChannelCodec,\n    binaryMessenger: pigeonVar_binaryMessenger,\n  );\n  final Future&lt;Object?&gt; pigeonVar_sendFuture = pigeonVar_channel.send(null);\n  final pigeonVar_replyList = await pigeonVar_sendFuture as List&lt;Object?&gt;?;\n  final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(\n      pigeonVar_replyList,\n      pigeonVar_channelName,\n      isNullValid: false,\n  )\n  ;\n  return pigeonVar_replyValue! as int;\n}&quot;, &quot;hl&quot;: &quot;3,8,16&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;}'>The generated Dart method. Underneath, it's the channel code you wrote by hand in module 02: a <code>BasicMessageChannel</code> with a long, unique name, the standard codec, and a reply that is checked and cast to <code>int</code>. You never edit this file.</li>
+          <li data-state='{&quot;file&quot;: &quot;android/…/Messages.g.kt (generated, trimmed)&quot;, &quot;lang&quot;: &quot;kotlin&quot;, &quot;code&quot;: &quot;interface BatteryPigeonPluginApi {\n  /** Returns the system version of the host platform. */\n  fun getPlatformVersion(): String\n  /** Returns the battery level in percent. */\n  fun getBatteryLevel(): Long\n  // … companion object { fun setUp(binaryMessenger, api) … }\n}&quot;, &quot;hl&quot;: &quot;5&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;}'>The generated Kotlin <strong>interface</strong>. Dart's <code>int</code> became <code>Long</code>. Your plugin class must implement it, so a missing or misspelled method is now a Kotlin <em>compile error</em>, not a run-time surprise.</li>
+          <li data-state='{&quot;file&quot;: &quot;android/…/Messages.g.kt (generated, trimmed)&quot;, &quot;lang&quot;: &quot;kotlin&quot;, &quot;code&quot;: &quot;val channel = BasicMessageChannel&lt;Any?&gt;(binaryMessenger, \&quot;dev.flutter.pigeon.battery_pigeon.BatteryPigeonPluginApi.getBatteryLevel$separatedMessageChannelSuffix\&quot;, codec)\nif (api != null) {\n  channel.setMessageHandler { _, reply -&gt;\n    val wrapped: List&lt;Any?&gt; = try {\n      listOf(api.getBatteryLevel())\n    } catch (exception: Throwable) {\n      MessagesPigeonUtils.wrapError(exception)\n    }\n    reply.reply(wrapped)\n  }\n} else {\n  channel.setMessageHandler(null)\n}&quot;, &quot;hl&quot;: &quot;5-7&quot;, &quot;kind&quot;: &quot;run&quot;, &quot;label&quot;: &quot;&quot;, &quot;out&quot;: &quot;&quot;}'>And the generated handler that calls your code. Note the <code>try</code>: an exception you throw becomes an error reply, so Dart gets a <code>PlatformException</code> instead of the app crashing.</li>
+          <li data-state='{&quot;file&quot;: &quot;android/…/BatteryPigeonPlugin.kt&quot;, &quot;lang&quot;: &quot;kotlin&quot;, &quot;code&quot;: &quot;class BatteryPigeonPlugin :\n    FlutterPlugin,\n    BatteryPigeonPluginApi {\n    private lateinit var context: Context\n\n    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {\n        context = flutterPluginBinding.applicationContext\n        BatteryPigeonPluginApi.setUp(flutterPluginBinding.binaryMessenger, this)\n    }\n\n    override fun getPlatformVersion(): String = \&quot;Android ${android.os.Build.VERSION.RELEASE}\&quot;\n\n    override fun getBatteryLevel(): Long {\n        val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager\n        val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)\n        if (level !in 0..100) throw FlutterError(\&quot;UNAVAILABLE\&quot;, \&quot;Battery level not available.\&quot;, null)\n        return level.toLong()\n    }\n\n    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {\n        BatteryPigeonPluginApi.setUp(binding.binaryMessenger, null)\n    }\n}&quot;, &quot;hl&quot;: &quot;3,8,13-17&quot;, &quot;kind&quot;: &quot;ok&quot;, &quot;label&quot;: &quot;flutter build apk --debug&quot;, &quot;out&quot;: &quot;✓ Built build/app/outputs/flutter-apk/app-debug.apk&quot;}'>Your part: implement the interface. Errors are thrown as <code>FlutterError(code, message, details)</code>, a class Pigeon also generated. This compiled with <code>flutter build apk --debug</code>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <h2 id="data-classes">Data classes</h2>
+    <p>A class in the schema file becomes a class on every side, with the conversion to and from codec lists generated for you. We added this to a copy of the project:</p>
+<pre data-lang="dart" data-file="pigeon/messages.dart (addition)"><code>class BatteryInfo {
+  BatteryInfo({required this.level, required this.charging});
+  int level;
+  bool charging;
+}
+
+// in the @HostApi class:
+BatteryInfo getBatteryInfo();</code></pre>
+    <p>Pigeon generated a Dart <code>BatteryInfo</code> with <code>encode()</code> / <code>decode()</code> and this Kotlin class:</p>
+<pre data-lang="kotlin" data-file="Messages.g.kt (generated, trimmed)"><code>data class BatteryInfo (
+  val level: Long,
+  val charging: Boolean
+)</code></pre>
+
+    <h2 id="errors">Errors with Pigeon</h2>
+    <p>Every generated Dart method passes the reply through one helper. It explains the three errors you can get:</p>
+<pre data-lang="dart" data-file="lib/src/messages.g.dart (generated)" data-hl="7,13,19"><code>Object? _extractReplyValueOrThrow(
+    List&lt;Object?&gt;? replyList,
+    String channelName, {
+    required bool isNullValid,
+}) {
+  if (replyList == null) {
+    throw PlatformException(
+      code: 'channel-error',
+      message: 'Unable to establish connection on channel: "$channelName".',
+    );
+  } else if (replyList.length &gt; 1) {
+    throw PlatformException(
+      code: replyList[0]! as String,
+      message: replyList[1] as String?,
+      details: replyList[2],
+    );
+  } else if (!isNullValid &amp;&amp; (replyList.isNotEmpty &amp;&amp; replyList[0] == null)) {
+    throw PlatformException(
+      code: 'null-error',
+      message: 'Host platform returned null value for non-null return value.',
+    );
+  }
+  return replyList.firstOrNull;
+}</code></pre>
+    <ul>
+      <li><code>'channel-error'</code>: no handler answered. The plugin isn't registered on this platform, or <code>setUp</code> wasn't called. (A hand-written <code>MethodChannel</code> gives a <code>MissingPluginException</code> here instead.)</li>
+      <li>Your own code: <code>throw FlutterError("UNAVAILABLE", …)</code> in Kotlin arrives as <code>PlatformException(code: 'UNAVAILABLE')</code>. Any other Kotlin exception arrives with its class name as the code.</li>
+      <li><code>'null-error'</code>: the platform returned null for a type the schema says can't be null.</li>
+    </ul>
+
+        <section class="card" data-kind="compare" aria-labelledby="compare">
+      <h2 id="compare"><span class="card-icon" aria-hidden="true">↔</span>Compare: hand-written channel vs Pigeon</h2>
+      <table>
+        <thead><tr><th></th><th>Hand-written <code>MethodChannel</code></th><th>Pigeon</th></tr></thead>
+        <tbody>
+          <tr><td>Method names and types</td><td>Strings and casts, written on each side</td><td>Written once; checked by both compilers</td></tr>
+          <tr><td>Your own data types</td><td>Convert to maps/lists by hand</td><td>Generated classes and conversion</td></tr>
+          <tr><td>Rename a method</td><td>Two places; mismatch found at run time</td><td>One place; regenerate; mismatch is a compile error</td></tr>
+          <tr><td>Extra steps</td><td>None</td><td>Re-run <code>dart run pigeon</code> after every schema change; generated files in git</td></tr>
+          <tr><td>Speed per call</td><td>Channel cost</td><td>Same channel cost (it's still a <code>BasicMessageChannel</code>)</td></tr>
+        </tbody>
+      </table>
+      <p>Pigeon makes channels <em>safe</em>, not <em>cheap</em>. The per-message cost from module 02 is unchanged, so the reasons <code>bitnet_flutter_ai</code> avoids channels still apply.</p>
+    </section>
+
+        <section class="card" data-kind="package" aria-labelledby="package">
+      <h2 id="package"><span class="card-icon" aria-hidden="true">{ }</span>In the real package</h2>
+      <p><code>bitnet_flutter_ai</code> has no Pigeon file, and no channels for Pigeon to generate. It uses the other kind of code generation from module 02's compare table:</p>
+      <ul>
+        <li><code>ffigen</code> (configured in <code>ffigen.yaml</code>) generates Dart bindings for its C header;</li>
+        <li><code>jnigen</code> (configured in <code>jnigen.yaml</code>) generates Dart bindings for the Android APIs it calls.</li>
+      </ul>
+      <p>Both are listed as <code>dev_dependencies</code> in its pubspec (module 01). The idea is the same as Pigeon's: write or point at the API once and generate the glue. The result is a direct call with no messages in between. Phase 3 covers both tools. Pigeon's README now also lists a preview mode that generates direct FFI and JNI calls instead of channel messages, so the two approaches are moving closer.</p>
+    </section>
+
+    <section class="card" data-kind="mistakes" aria-labelledby="mistakes">
+      <h2 id="mistakes"><span class="card-icon" aria-hidden="true">!</span>Common mistakes</h2>
+      <ul class="mistakes">
+        <li>Editing <code>messages.g.dart</code> or <code>Messages.g.kt</code> by hand.<span class="fix">The next <code>dart run pigeon</code> overwrites them. Change <code>pigeon/messages.dart</code> and regenerate.</span></li>
+        <li>Changing the schema and forgetting to regenerate.<span class="fix">The Dart and Kotlin sides drift apart again, which is the exact problem Pigeon solves. Regenerate after every change and commit the schema and the outputs together.</span></li>
+        <li>Adding a platform without adding its output to <code>@ConfigurePigeon</code>.<span class="fix">The template says it: "update pigeon/messages.dart and pubspec.yaml to include the new platforms" (module 01).</span></li>
+        <li>Expecting a Kotlin <code>Int</code> for a Dart <code>int</code>.<span class="fix">Pigeon uses <code>Long</code> (a Dart int is 64-bit). Convert with <code>.toLong()</code>.</span></li>
+        <li>Choosing Pigeon to make a hot path fast.<span class="fix">It's still a channel. For many calls per second, use FFI or generated JNI/Objective-C bindings.</span></li>
+      </ul>
+    </section>
+
+        <section class="card" data-kind="exercise" aria-labelledby="exercise">
+      <h2 id="exercise"><span class="card-icon" aria-hidden="true">✎</span>Exercise</h2>
+      <p>Redo module 02's battery plugin with Pigeon.</p>
+      <ol>
+        <li><code>flutter create --template=plugin --platforms=android --org com.example battery_pigeon</code></li>
+        <li>Add <code>int getBatteryLevel();</code> to the <code>@HostApi</code> class in <code>pigeon/messages.dart</code>, then run <code>dart run pigeon --input pigeon/messages.dart</code>.</li>
+        <li>Implement it in <code>BatteryPigeonPlugin.kt</code> (the compiler will tell you it's missing).</li>
+        <li>Pass it through the layers the template made: add <code>getBatteryLevel()</code> to the platform interface (throwing <code>UnimplementedError</code>), to the Pigeon implementation class, and to the app-facing class.</li>
+        <li>Build with <code>flutter build apk --debug</code>.</li>
+      </ol>
+      <details class="reveal"><summary>Hint</summary><p>Build first, before implementing anything in Kotlin: the error message names the exact method signature Pigeon expects.</p></details>
+      <details class="reveal"><summary>Solution</summary>
+        <p>The schema, generated code and Kotlin class are in the walkthrough. The Dart layers (module 04 explains why there are three):</p>
+<pre data-lang="dart"><code>// lib/battery_pigeon_platform_interface.dart
+  Future&lt;int&gt; getBatteryLevel() {
+    throw UnimplementedError('getBatteryLevel() has not been implemented.');
+  }
+
+// lib/battery_pigeon_pigeon.dart (class PigeonBatteryPigeon)
+  @override
+  Future&lt;int&gt; getBatteryLevel() =&gt; _hostApi.getBatteryLevel();
+
+// lib/battery_pigeon.dart (class BatteryPigeon)
+  Future&lt;int&gt; getBatteryLevel() {
+    return BatteryPigeonPlatform.instance.getBatteryLevel();
+  }</code></pre>
+<pre data-lang="text"><code>$ flutter build apk --debug
+✓ Built build/app/outputs/flutter-apk/app-debug.apk</code></pre>
+        <p class="muted">Built with Flutter 3.50.1 and Pigeon 29.2.0 on Linux, 2026-12-14 (<code>dart analyze</code>: no issues). Compiled, not run on a phone.</p>
+      </details>
+    </section>
+
+    <section class="card" data-kind="quiz" aria-labelledby="quiz">
+      <h2 id="quiz"><span class="card-icon" aria-hidden="true">?</span>Check your understanding</h2>
+      <div data-quiz>
+        <noscript><p>The quiz needs JavaScript.</p></noscript>
+        <script type="application/json">
+{
+ "questions": [
+  {
+   "q": "What does <code>@HostApi()<\/code> mean?",
+   "options": [
+    {
+     "t": "The host platform (Kotlin/Swift) implements the methods and Dart calls them",
+     "ok": true,
+     "why": "\"Procedures that are defined on the host platform\"; Dart gets generated callers."
+    },
+    {
+     "t": "Dart implements the methods and the platform calls them",
+     "why": "That's <code>@FlutterApi()<\/code>."
+    },
+    {
+     "t": "The methods run on a server",
+     "why": "\"Host\" means the platform that hosts Flutter: Android, iOS …"
+    }
+   ]
+  },
+  {
+   "q": "Which channel does Pigeon's generated code use?",
+   "options": [
+    {
+     "t": "<code>BasicMessageChannel<\/code> with a standard-codec subclass",
+     "ok": true,
+     "why": "You saw <code>BasicMessageChannel&lt;Object?&gt;<\/code> in both the Dart and Kotlin output."
+    },
+    {
+     "t": "None: it calls Kotlin directly",
+     "why": "Not in the channel mode the template uses. (Pigeon's README lists a direct FFI/JNI mode as a preview.)"
+    },
+    {
+     "t": "<code>EventChannel<\/code>",
+     "why": "EventChannel is for streams; each Pigeon method is a request and a reply."
+    }
+   ]
+  },
+  {
+   "q": "You rename <code>getBatteryLevel<\/code> in the schema and regenerate, but not in your Kotlin class. What happens?",
+   "options": [
+    {
+     "t": "The Kotlin build fails: the class no longer implements the generated interface",
+     "ok": true,
+     "why": "This is the safety Pigeon adds over hand-written channels."
+    },
+    {
+     "t": "A <code>MissingPluginException<\/code> at run time",
+     "why": "That's the hand-written channel's failure mode."
+    },
+    {
+     "t": "Nothing: the old name still works",
+     "why": "The generated code only knows the new name."
+    }
+   ]
+  },
+  {
+   "q": "With Pigeon, the plugin isn't registered on the platform you run on. What does the Dart call throw?",
+   "options": [
+    {
+     "t": "<code>PlatformException<\/code> with code <code>'channel-error'<\/code>",
+     "ok": true,
+     "why": "<code>_extractReplyValueOrThrow<\/code> throws it when the reply list is null."
+    },
+    {
+     "t": "<code>MissingPluginException<\/code>",
+     "why": "That's what a hand-written <code>MethodChannel<\/code> throws."
+    },
+    {
+     "t": "<code>UnimplementedError<\/code>",
+     "why": "That's thrown by the platform interface's default method, a different layer (module 04)."
+    }
+   ]
+  },
+  {
+   "q": "Is a Pigeon call faster than a hand-written <code>MethodChannel<\/code> call?",
+   "options": [
+    {
+     "t": "Much faster: it's compiled",
+     "why": "Both are compiled code. Pigeon still sends codec-encoded messages."
+    },
+    {
+     "t": "About the same: it's still a channel message",
+     "ok": true,
+     "why": "Pigeon adds safety, not speed. For hot paths use FFI or generated bindings."
+    },
+    {
+     "t": "Slower: it adds a network layer",
+     "why": "There's no network; it's the same in-process channel."
+    }
+   ]
+  }
+ ]
+}
+        </script>
+      </div>
+    </section>
+
+    <section class="card" data-kind="takeaways" aria-labelledby="takeaways">
+      <h2 id="takeaways"><span class="card-icon" aria-hidden="true">★</span>Key takeaways</h2>
+      <ul class="takeaways">
+        <li>Pigeon generates both sides of a channel from one Dart schema file; <code>@HostApi</code> = platform implements, <code>@FlutterApi</code> = Dart implements.</li>
+        <li>Run <code>dart run pigeon --input pigeon/messages.dart</code> after every change; never edit <code>*.g.*</code> files.</li>
+        <li>Mismatches become compile errors; data classes are generated; Dart <code>int</code> is Kotlin <code>Long</code>.</li>
+        <li>Errors arrive as <code>PlatformException</code>: your <code>FlutterError</code> code, <code>'channel-error'</code> or <code>'null-error'</code>.</li>
+        <li>It's still a channel: safer, not cheaper. The package uses ffigen and jnigen instead.</li>
+      </ul>
+    </section>
+
+    <div data-complete></div>
+    <nav data-prevnext></nav>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer data-reviewed="2026-12-14"></footer>
+
+<script src="../assets/site-data.js"></script>
+<script src="../assets/core/core.js"></script>
+<script src="../assets/widgets/code-steps.js"></script>
+</body>
+</html>

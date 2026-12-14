@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Phase 2</title>
+<meta name="description" content="Phase 2 on one page: templates, plugin pubspec, channels, Pigeon, federated plugins, storage, downloads, SHA-256 and testing.">
+<script>try{var t=JSON.parse(localStorage.getItem("ltai:theme"));document.documentElement.setAttribute("data-theme",t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/core/core.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-root="./" data-page="cheatsheet">
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-topbar></header>
+
+<div class="layout">
+  <nav data-sidebar></nav>
+
+  <main id="main" class="content">
+    <nav data-breadcrumb></nav>
+    <h1 id="top">Cheat sheet</h1>
+    <p class="lead">Phase 2 on one page. Each heading links to its module, where every line is explained and checked.</p>
+    <h2 id="create">Create a package <a class="muted" href="learn/00-package-types.html">(M00)</a></h2>
+<pre data-lang="bash"><code>dart create -t package my_pkg                       # Dart only
+flutter create --template=package my_pkg            # Dart + Flutter
+flutter create --template=plugin --platforms=android,ios,linux my_plugin
+flutter create --template=package_ffi my_ffi        # C code via hook/build.dart
+# plugin_ffi: deprecated, "Use package_ffi instead"</code></pre>
+    <h2 id="pubspec">pubspec.yaml for a plugin <a class="muted" href="learn/01-pubspec.html">(M01)</a></h2>
+<pre data-lang="yaml"><code>environment:
+  sdk: ^3.14.0            # ^1.3.0 = &gt;=1.3.0 &lt;2.0.0 ; ^0.1.2 = &gt;=0.1.2 &lt;0.2.0
+  flutter: "&gt;=3.50.0"
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.example.my_plugin
+        pluginClass: MyPlugin     # Kotlin/Java class registered at start-up
+      ios:
+        pluginClass: MyPlugin
+      linux:
+        ffiPlugin: true           # native library only, no plugin class
+      web:
+        pluginClass: MyPluginWeb
+        fileName: my_plugin_web.dart</code></pre>
+    <ul><li>Example app: <code>publish_to: 'none'</code> and <code>my_plugin: {path: ../}</code>. A package with a path dependency can't be published.</li><li>Commit <code>pubspec.lock</code> for apps, not for regular packages.</li><li><code>flutter create --platforms=…</code> on an existing plugin adds folders but doesn't edit the pubspec: add the platform yourself.</li></ul>
+    <h2 id="channels">Platform channels <a class="muted" href="learn/02-platform-channels.html">(M02)</a></h2>
+<pre data-lang="dart"><code>const channel = MethodChannel('battery_channel');
+final int level = await channel.invokeMethod&lt;int&gt;('getBatteryLevel') ?? -1;
+// errors: PlatformException(code, message); no handler: MissingPluginException</code></pre>
+    <ul><li>Values: null, bool, int, double, String, typed data lists, List, Map (StandardMessageCodec).</li><li>Handlers run on the platform's main thread unless you give them a TaskQueue.</li><li>From another isolate: <code>BackgroundIsolateBinaryMessenger.ensureInitialized(token)</code> first.</li><li>Stream from the platform: <code>EventChannel(…).receiveBroadcastStream()</code>.</li></ul>
+    <h2 id="pigeon">Pigeon <a class="muted" href="learn/03-pigeon.html">(M03)</a></h2>
+<pre data-lang="dart"><code>// pigeon/messages.dart
+@HostApi()
+abstract class BatteryApi {
+  int getBatteryLevel();
+}
+// then: dart run pigeon --input pigeon/messages.dart</code></pre>
+    <ul><li>No handler on the other side: <code>PlatformException('channel-error')</code>. A null result for a non-null type: <code>'null-error'</code>.</li><li>Throw <code>FlutterError(code, message, details)</code> on the host side to get a <code>PlatformException</code> with that code. In Pigeon's Kotlin code, a Dart <code>int</code> is a <code>Long</code>.</li></ul>
+    <h2 id="federated">Federated plugins <a class="muted" href="learn/04-federated.html">(M04)</a></h2>
+<pre data-lang="dart"><code>abstract class BatteryPlatform extends PlatformInterface {
+  BatteryPlatform() : super(token: _token);
+  static final Object _token = Object();   // not const
+  static BatteryPlatform _instance = _UnsupportedBattery();
+  static BatteryPlatform get instance =&gt; _instance;
+  static set instance(BatteryPlatform i) {
+    PlatformInterface.verify(i, _token);
+    _instance = i;
+  }
+}</code></pre>
+    <ul><li>Implementations <code>extend</code> the interface; test doubles mix in <code>MockPlatformInterfaceMixin</code>.</li><li>App-facing package: <code>default_package: battery_android</code>; implementation: <code>implements: battery</code> and <code>dartPluginClass</code> if it registers in Dart.</li></ul>
+    <h2 id="storage">Where files go <a class="muted" href="learn/05-storage.html">(M05)</a></h2>
+    <table>
+      <thead><tr><th>What</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>Large, re-downloadable (a model)</td><td>Android: <code>getNoBackupFilesDir()</code>. iOS: Application Support + <code>NSURLIsExcludedFromBackupKey</code>. Linux: <code>getApplicationSupportDirectory()</code>.</td></tr>
+        <tr><td>Small app data (chat, settings)</td><td><code>getApplicationSupportDirectory()</code></td></tr>
+        <tr><td>The user's own files</td><td><code>getApplicationDocumentsDirectory()</code></td></tr>
+        <tr><td>Throw-away</td><td><code>getTemporaryDirectory()</code>: "Files in this directory may be cleared at any time."</td></tr>
+      </tbody>
+    </table>
+    <ul><li>Android Auto Backup: 25 MB per app; above it, none of the app's data is backed up.</li><li>Save safely: write <code>x.tmp</code> with <code>flush: true</code>, then <code>rename</code> (delete the target first on Windows). Build paths with <code>p.join</code>.</li></ul>
+    <h2 id="downloads">Downloads <a class="muted" href="learn/06-downloads.html">(M06)</a></h2>
+<pre data-lang="dart"><code>final req = http.Request('GET', url);
+if (have &gt; 0) req.headers['Range'] = 'bytes=$have-';
+final res = await client.send(req);            // headers only
+// 206 + Content-Range: bytes have-… → append   (FileMode.append)
+// 200 → server ignored Range: start over       (FileMode.write)
+// 416 → .part already complete: rename it
+// 206 at another offset → delete .part, retry
+await for (final chunk in res.stream) sink.add(chunk);   // catch errors here too
+// then: received == expected? rename .part → final name</code></pre>
+    <ul><li>A dropped body arrives as <code>ClientException</code> on the stream; a clean early close raises nothing, so count bytes.</li><li>Throttle progress (the package: every 0.005). One download per file: share the in-flight <code>Future</code>.</li></ul>
+    <h2 id="hashing">SHA-256 <a class="muted" href="learn/07-hashing.html">(M07)</a></h2>
+<pre data-lang="dart"><code>sha256.convert(utf8.encode('hello'));         // small data in memory
+final hex = await Isolate.run(() async =&gt;     // a file: streamed, off the UI isolate
+    (await sha256.bind(File(path).openRead()).first).toString());</code></pre>
+    <ul><li>Pin the expected digest in code. Mismatch: delete the file and throw with both digests.</li><li>Don't re-hash at every start: keep a stamp of digest, size and modification time.</li></ul>
+    <h2 id="testing">Testing <a class="muted" href="learn/08-example-app.html">(M08)</a></h2>
+<pre data-lang="dart"><code>class FakePathProvider extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  FakePathProvider(this.root);
+  final String root;
+  @override
+  Future&lt;String?&gt; getApplicationSupportPath() async =&gt; root;
+}
+// setUp: PathProviderPlatform.instance = FakePathProvider(tmp.path);
+final client = MockClient((req) async =&gt; http.Response.bytes([1, 2, 3], 200));</code></pre>
+    <ul><li>Unit tests: <code>flutter test</code>, no plugins registered (otherwise <code>MissingPluginException</code>).</li><li>Integration tests: <code>example/integration_test/</code>, <code>IntegrationTestWidgetsFlutterBinding.ensureInitialized()</code>, run with <code>flutter test integration_test/&lt;file&gt;.dart -d &lt;device&gt;</code>.</li><li>A MethodChannel in tests: <code>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, handler)</code>.</li></ul>
+  </main>
+
+  <aside data-toc></aside>
+</div>
+
+<footer data-footer></footer>
+
+<script src="assets/site-data.js"></script>
+<script src="assets/core/core.js"></script>
+</body>
+</html>

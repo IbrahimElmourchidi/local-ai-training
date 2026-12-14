@@ -8,7 +8,7 @@ Update this file at the end of every session.
 | Phase | Site | Modules | Learner time (est.) | Status |
 |---|---|---|---|---|
 | 1 | `sites/phase-1-dart-foundations` | 10 + capstone | ~8 h (480 min) + capstone ~3 h ≈ 11 h | modules reviewed, gate passed 2026-12-14 (D-016); matches package 0.4.0-beta.1 @ b462203; playground, cheat sheet, level quiz, resources, capstone deferred |
-| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | in progress (scaffold + M00 done 2026-12-14; package 0.4.0-beta.1 @ b462203) |
+| 2 | `sites/phase-2-flutter-plugins` | 9 + capstone | ~6 h (370 min) + capstone ~3 h ≈ 9 h | in progress: M00–M08, playground, cheat sheet, glossary done 2026-12-14 (waiting for review); capstone, level quiz, resources todo; package 0.4.0-beta.1 @ b462203 |
 | 3 | `sites/phase-3-native-interop` | 12 + capstone | ~11.5 h (685 min) + capstone ~4 h ≈ 15.5 h | todo |
 | 4 | `sites/phase-4-native-builds` | 10 + capstone | ~10 h (585 min) + capstone ~4 h ≈ 14 h | todo |
 | 5 | `sites/phase-5-web-wasm` | 9 + capstone | ~8 h (465 min) + capstone ~3 h ≈ 11 h | todo |
@@ -48,7 +48,7 @@ Site: `sites/phase-1-dart-foundations` · curriculum: `curriculum/phase-1-dart-f
 | Site page | Status |
 |---|---|
 | scaffold + `assets/site-data.js` | done (2026-12-02) |
-| `index.html` (home) | drafted (no Explore tiles until those pages exist) |
+| `index.html` (home) | done (module list complete; links to playground and cheat sheet) |
 | `learn/index.html` | done |
 | `playground.html` | todo |
 | `glossary.html` | drafted (grows with each module) |
@@ -70,27 +70,27 @@ Site: `sites/phase-2-flutter-plugins` · curriculum: `curriculum/phase-2-flutter
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | Packages, plugins and FFI packages | `learn/00-package-types.html` | Beginner | 30 | done (2026-12-14; waiting for your review) |
-| M01 | pubspec.yaml for plugins | `learn/01-pubspec.html` | Beginner | 35 | todo |
-| M02 | Platform channels | `learn/02-platform-channels.html` | Intermediate | 60 | todo |
-| M03 | Type-safe channels with Pigeon | `learn/03-pigeon.html` | Intermediate | 30 | todo |
-| M04 | Federated plugins & plugin_platform_interface | `learn/04-federated.html` | Intermediate | 40 | todo |
-| M05 | Files and storage on every platform | `learn/05-storage.html` | Beginner | 40 | todo |
-| M06 | Downloading large files reliably | `learn/06-downloads.html` | Intermediate | 60 | todo |
-| M07 | Integrity: hashing with SHA-256 | `learn/07-hashing.html` | Beginner | 35 | todo |
-| M08 | The example app and testing plugins | `learn/08-example-app.html` | Intermediate | 40 | todo |
+| M01 | pubspec.yaml for plugins | `learn/01-pubspec.html` | Beginner | 35 | done (2026-12-14; waiting for your review) |
+| M02 | Platform channels | `learn/02-platform-channels.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M03 | Type-safe channels with Pigeon | `learn/03-pigeon.html` | Intermediate | 30 | done (2026-12-14; waiting for your review) |
+| M04 | Federated plugins & plugin_platform_interface | `learn/04-federated.html` | Intermediate | 40 | done (2026-12-14; waiting for your review) |
+| M05 | Files and storage on every platform | `learn/05-storage.html` | Beginner | 40 | done (2026-12-14; waiting for your review) |
+| M06 | Downloading large files reliably | `learn/06-downloads.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M07 | Integrity: hashing with SHA-256 | `learn/07-hashing.html` | Beginner | 35 | done (2026-12-14; waiting for your review) |
+| M08 | The example app and testing plugins | `learn/08-example-app.html` | Intermediate | 40 | done (2026-12-14; waiting for your review) |
 
 | Site page | Status |
 |---|---|
 | scaffold + `assets/site-data.js` | done (2026-12-14) |
-| `index.html` (home) | drafted (no Explore tiles until those pages exist) |
+| `index.html` (home) | done (module list complete; links to playground and cheat sheet) |
 | `learn/index.html` | done |
-| `playground.html` | todo (build with each module: template-chooser so far) |
-| `glossary.html` | drafted (12 terms; grows with each module) |
-| `cheatsheet.html` | todo (add lines with each module) |
+| `playground.html` | done (2026-12-14): template-chooser, pubspec-builder, storage-map, download-simulator, sha256-avalanche; links to the M02/M04 walkthroughs |
+| `glossary.html` | done (34 terms, M00–M08) |
+| `cheatsheet.html` | done (2026-12-14; one section per module) |
 | `level-quiz.html` | todo |
 | `capstone.html` | todo |
 | `resources.html` | todo |
-| Final QA | todo |
+| Final QA | partly (2026-12-14: links, quotes, console, 375 px, both themes, widget scenarios); full pass after the capstone |
 | **Phase gate**: retro `feedback/retros/phase-2.md`, lessons folded, next curriculum revised, user says go | todo |
 
 ## Phase 3 — Native Interop: C, C++, FFI, JNI and Objective-C
@@ -100,14 +100,14 @@ Site: `sites/phase-3-native-interop` · curriculum: `curriculum/phase-3-native-i
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | Why native code? | `learn/00-why-native.html` | Beginner | 20 | todo |
-| M01 | C crash course 1: types, functions, compiling | `learn/01-c-basics.html` | Beginner | 60 | todo |
-| M02 | C crash course 2: pointers and memory | `learn/02-c-pointers.html` | Intermediate | 90 | todo |
-| M03 | Structs, opaque handles and API shape in C | `learn/03-c-structs.html` | Intermediate | 45 | todo |
-| M04 | C++ for C-and-Dart programmers | `learn/04-cpp-essentials.html` | Intermediate | 60 | todo |
-| M05 | dart:ffi fundamentals | `learn/05-ffi-basics.html` | Intermediate | 60 | todo |
-| M06 | Memory across the boundary | `learn/06-ffi-memory.html` | Advanced | 75 | todo |
-| M07 | Structs, opaque types and ffigen | `learn/07-ffigen.html` | Intermediate | 50 | todo |
-| M08 | Designing a C ABI | `learn/08-abi-design.html` | Advanced | 60 | todo |
+| M01 | C crash course 1: types, functions, compiling | `learn/01-c-basics.html` | Beginner | 60 | done (2026-12-14; waiting for your review) |
+| M02 | C crash course 2: pointers and memory | `learn/02-c-pointers.html` | Intermediate | 90 | done (2026-12-14; waiting for your review) |
+| M03 | Structs, opaque handles and API shape in C | `learn/03-c-structs.html` | Intermediate | 45 | done (2026-12-14; waiting for your review) |
+| M04 | C++ for C-and-Dart programmers | `learn/04-cpp-essentials.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M05 | dart:ffi fundamentals | `learn/05-ffi-basics.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M06 | Memory across the boundary | `learn/06-ffi-memory.html` | Advanced | 75 | done (2026-12-14; waiting for your review) |
+| M07 | Structs, opaque types and ffigen | `learn/07-ffigen.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
+| M08 | Designing a C ABI | `learn/08-abi-design.html` | Advanced | 60 | done (2026-12-14; waiting for your review) |
 | M09 | Threads, blocking calls and cancellation | `learn/09-ffi-threads.html` | Advanced | 60 | todo |
 | M10 | Calling Android APIs with jni and jnigen | `learn/10-jni.html` | Advanced | 60 | todo |
 | M11 | Apple APIs from Dart: objective_c and FFI | `learn/11-objc-interop.html` | Advanced | 45 | todo |
@@ -133,14 +133,14 @@ Site: `sites/phase-4-native-builds` · curriculum: `curriculum/phase-4-native-bu
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | From source to binary: compiling and linking | `learn/00-compile-link.html` | Beginner | 50 | todo |
-| M01 | CMake fundamentals | `learn/01-cmake.html` | Intermediate | 75 | todo |
-| M02 | Depending on a large C++ project (llama.cpp / bitnet.cpp) | `learn/02-dependencies.html` | Advanced | 60 | todo |
-| M03 | Cross-compilation and toolchains | `learn/03-cross-compile.html` | Intermediate | 45 | todo |
-| M04 | Android NDK | `learn/04-android-ndk.html` | Advanced | 75 | todo |
-| M05 | Apple platforms: frameworks, xcframeworks, CocoaPods, SwiftPM | `learn/05-apple-builds.html` | Advanced | 75 | todo |
-| M06 | Linux and desktop plugins | `learn/06-linux-desktop.html` | Intermediate | 40 | todo |
-| M07 | CPU performance: SIMD, flags and threads | `learn/07-cpu-performance.html` | Advanced | 60 | todo |
-| M08 | Build scripts with Bash | `learn/08-build-scripts.html` | Beginner | 45 | todo |
+| M01 | CMake fundamentals | `learn/01-cmake.html` | Intermediate | 75 | done (2026-12-14; waiting for your review) |
+| M02 | Depending on a large C++ project (llama.cpp / bitnet.cpp) | `learn/02-dependencies.html` | Advanced | 60 | done (2026-12-14; waiting for your review) |
+| M03 | Cross-compilation and toolchains | `learn/03-cross-compile.html` | Intermediate | 45 | done (2026-12-14; waiting for your review) |
+| M04 | Android NDK | `learn/04-android-ndk.html` | Advanced | 75 | done (2026-12-14; waiting for your review) |
+| M05 | Apple platforms: frameworks, xcframeworks, CocoaPods, SwiftPM | `learn/05-apple-builds.html` | Advanced | 75 | done (2026-12-14; waiting for your review) |
+| M06 | Linux and desktop plugins | `learn/06-linux-desktop.html` | Intermediate | 40 | done (2026-12-14; waiting for your review) |
+| M07 | CPU performance: SIMD, flags and threads | `learn/07-cpu-performance.html` | Advanced | 60 | done (2026-12-14; waiting for your review) |
+| M08 | Build scripts with Bash | `learn/08-build-scripts.html` | Beginner | 45 | done (2026-12-14; waiting for your review) |
 | M09 | Debugging native crashes | `learn/09-native-debugging.html` | Advanced | 60 | todo |
 
 | Site page | Status |
@@ -164,14 +164,14 @@ Site: `sites/phase-5-web-wasm` · curriculum: `curriculum/phase-5-web-wasm.md`
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | How Flutter runs on the web | `learn/00-flutter-web.html` | Beginner | 40 | todo |
-| M01 | JavaScript essentials for Dart developers | `learn/01-js-essentials.html` | Beginner | 50 | todo |
-| M02 | dart:js_interop | `learn/02-js-interop.html` | Intermediate | 60 | todo |
-| M03 | WebAssembly fundamentals | `learn/03-wasm-basics.html` | Intermediate | 50 | todo |
-| M04 | Emscripten: C/C++ to the browser | `learn/04-emscripten.html` | Advanced | 75 | todo |
-| M05 | Web Workers | `learn/05-web-workers.html` | Intermediate | 60 | todo |
-| M06 | Cross-origin isolation, SharedArrayBuffer and the service-worker trick | `learn/06-coop-coep.html` | Advanced | 50 | todo |
-| M07 | Storing big files in the browser | `learn/07-browser-storage.html` | Intermediate | 45 | todo |
-| M08 | Shipping web support to package users | `learn/08-shipping-web.html` | Intermediate | 35 | todo |
+| M01 | JavaScript essentials for Dart developers | `learn/01-js-essentials.html` | Beginner | 50 | done (2026-12-14; waiting for your review) |
+| M02 | dart:js_interop | `learn/02-js-interop.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M03 | WebAssembly fundamentals | `learn/03-wasm-basics.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
+| M04 | Emscripten: C/C++ to the browser | `learn/04-emscripten.html` | Advanced | 75 | done (2026-12-14; waiting for your review) |
+| M05 | Web Workers | `learn/05-web-workers.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M06 | Cross-origin isolation, SharedArrayBuffer and the service-worker trick | `learn/06-coop-coep.html` | Advanced | 50 | done (2026-12-14; waiting for your review) |
+| M07 | Storing big files in the browser | `learn/07-browser-storage.html` | Intermediate | 45 | done (2026-12-14; waiting for your review) |
+| M08 | Shipping web support to package users | `learn/08-shipping-web.html` | Intermediate | 35 | done (2026-12-14; waiting for your review) |
 
 | Site page | Status |
 |---|---|
@@ -194,14 +194,14 @@ Site: `sites/phase-6-on-device-ai` · curriculum: `curriculum/phase-6-on-device-
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | What a language model actually does | `learn/00-what-is-an-llm.html` | Beginner | 30 | todo |
-| M01 | Tokens and tokenizers | `learn/01-tokenizers.html` | Beginner | 50 | todo |
-| M02 | Transformers in one picture | `learn/02-transformers.html` | Intermediate | 50 | todo |
-| M03 | The inference loop: prefill and decode | `learn/03-inference-loop.html` | Intermediate | 50 | todo |
-| M04 | The KV cache and prefix reuse | `learn/04-kv-cache.html` | Intermediate | 50 | todo |
-| M05 | Sampling: choosing the next token | `learn/05-sampling.html` | Intermediate | 60 | todo |
-| M06 | Weights and quantization | `learn/06-quantization.html` | Intermediate | 60 | todo |
-| M07 | GGUF and llama.cpp architecture | `learn/07-gguf-llamacpp.html` | Advanced | 60 | todo |
-| M08 | Chat templates, roles and stop sequences | `learn/08-chat-templates.html` | Intermediate | 50 | todo |
+| M01 | Tokens and tokenizers | `learn/01-tokenizers.html` | Beginner | 50 | done (2026-12-14; waiting for your review) |
+| M02 | Transformers in one picture | `learn/02-transformers.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
+| M03 | The inference loop: prefill and decode | `learn/03-inference-loop.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
+| M04 | The KV cache and prefix reuse | `learn/04-kv-cache.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
+| M05 | Sampling: choosing the next token | `learn/05-sampling.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M06 | Weights and quantization | `learn/06-quantization.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M07 | GGUF and llama.cpp architecture | `learn/07-gguf-llamacpp.html` | Advanced | 60 | done (2026-12-14; waiting for your review) |
+| M08 | Chat templates, roles and stop sequences | `learn/08-chat-templates.html` | Intermediate | 50 | done (2026-12-14; waiting for your review) |
 | M09 | Structured output: JSON and grammars | `learn/09-structured-output.html` | Advanced | 50 | todo |
 | M10 | RAG: answering from your own documents | `learn/10-rag.html` | Intermediate | 60 | todo |
 | M11 | Living within device limits | `learn/11-device-limits.html` | Intermediate | 45 | todo |
@@ -228,14 +228,14 @@ Site: `sites/phase-7-pro-release` · curriculum: `curriculum/phase-7-pro-release
 | # | Module | File | Level | Min | Status |
 |---|---|---|---|---|---|
 | M00 | Static analysis, lints and formatting | `learn/00-lints.html` | Beginner | 35 | todo |
-| M01 | A testing strategy for a native plugin | `learn/01-test-strategy.html` | Intermediate | 60 | todo |
-| M02 | Fakes, mocks and platform fakes in depth | `learn/02-test-doubles.html` | Intermediate | 45 | todo |
-| M03 | Logging and diagnostics | `learn/03-diagnostics.html` | Beginner | 30 | todo |
-| M04 | Documentation that people use | `learn/04-docs.html` | Beginner | 40 | todo |
-| M05 | Versioning and compatibility | `learn/05-versioning.html` | Intermediate | 40 | todo |
-| M06 | Publishing to pub.dev | `learn/06-publishing.html` | Intermediate | 45 | todo |
-| M07 | Git and GitHub for package maintainers | `learn/07-git.html` | Beginner | 45 | todo |
-| M08 | CI/CD with GitHub Actions | `learn/08-ci.html` | Advanced | 60 | todo |
+| M01 | A testing strategy for a native plugin | `learn/01-test-strategy.html` | Intermediate | 60 | done (2026-12-14; waiting for your review) |
+| M02 | Fakes, mocks and platform fakes in depth | `learn/02-test-doubles.html` | Intermediate | 45 | done (2026-12-14; waiting for your review) |
+| M03 | Logging and diagnostics | `learn/03-diagnostics.html` | Beginner | 30 | done (2026-12-14; waiting for your review) |
+| M04 | Documentation that people use | `learn/04-docs.html` | Beginner | 40 | done (2026-12-14; waiting for your review) |
+| M05 | Versioning and compatibility | `learn/05-versioning.html` | Intermediate | 40 | done (2026-12-14; waiting for your review) |
+| M06 | Publishing to pub.dev | `learn/06-publishing.html` | Intermediate | 45 | done (2026-12-14; waiting for your review) |
+| M07 | Git and GitHub for package maintainers | `learn/07-git.html` | Beginner | 45 | done (2026-12-14; waiting for your review) |
+| M08 | CI/CD with GitHub Actions | `learn/08-ci.html` | Advanced | 60 | done (2026-12-14; waiting for your review) |
 | M09 | Licensing and legal hygiene | `learn/09-licensing.html` | Beginner | 35 | todo |
 | M10 | Performance, profiling and benchmarks | `learn/10-performance.html` | Advanced | 50 | todo |
 

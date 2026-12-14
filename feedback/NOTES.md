@@ -18,6 +18,7 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 | N-006 | 2026-12-02 | package (why Flutter?) → appendix A3 | missing | local | P3 | applied | L-003 |
 | N-007 | 2026-12-02 | learn/00-welcome.html#setup → appendix A1 | missing + idea | global | P2 | applied | L-003 |
 | N-008 | 2026-12-12 | package updates (process) | process | global | P1 | applied | L-004 |
+| N-009 | 2026-12-14 | Phase 2 (process) | process | local | P2 | applied | — |
 
 ### N-001 — Give the full phase time estimate
 - date: 2026-12-02 · source: chat (after the M00–M09 report)
@@ -198,6 +199,26 @@ Statuses: `open` → `in-progress` → `applied` | `deferred` (user agreed) |
 - lesson: L-004
 - status: applied
 - closed: 2026-12-12 (session 06)
+
+---
+
+### N-009 — Finish all of Phase 2, not one module per session
+- date: 2026-12-14 · source: chat (session 07, after M00)
+- where: process: how many modules a session builds
+- user's words:
+  > thankes, please finish all phase 2 lessons not just the first one
+- type: process · scope: local · priority: P2
+- action: Wrote M01–M08 in this session, in order, each to the definition of
+  done (anchors read at b462203, facts checked against docs and SDK/package
+  source, exercises run, widget, quiz with explanations, quote/link/browser
+  checks). Also built the playground, the cheat sheet and the full glossary
+  (34 terms). Capstone, level quiz and resources remain `soon`.
+- files: sites/phase-2-flutter-plugins/learn/01…08, playground.html,
+  cheatsheet.html, glossary.html, assets/{site-data.js,site.css,widgets/*},
+  docs/ROADMAP.md
+- lesson: —
+- status: applied
+- closed: 2026-12-14 (session 08)
 
 ---
 
